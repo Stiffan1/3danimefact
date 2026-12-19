@@ -14,13 +14,14 @@
 - Facts must be true and checkable; no medical claims.
 - Vary format, topic and music so posts do not look mass-produced.
 
-## Audio rules (Ayu wants much stronger music and sound, always follow)
-- Every visual event gets a matching sound (cuts, reveals, counters, impacts, punchline). No silent moments over 1 s except on purpose.
-- Music: pick a style that fits the topic and current trending sounds (vidIQ trending sound search), not the same pad/ukulele every time. Must have rhythm and a clear build, a drop or accent on the punchline, and ducking under the voice (about -10 dB).
-- Prefer real, produced audio: check vidiq_balance, then use vidiq_generate_music for the track and vidiq_sound_effect_search / vidiq_sound_effect_generate for SFX when credits allow (cap about 100 credits per video; if low, fall back to synthesis).
-- Fallback synthesis must be layered: bass + chords + percussion, a little reverb, SFX with noise and pitch sweeps. Master: light compression, tanh limiter, peak about -1 dB, 0.4 s fade out.
-- Voice: clear, slight EQ and compression, speed 1.0 to 1.1, pause before the punchline. Vary the voice between videos and log it.
-- Listen-check is impossible, so verify by measuring: no clipping, voice louder than music, SFX timestamps match captions.
+## Audio rules (Ayu, 2026-12-19: alligator audio = good; owl, drop, honey = bad. Always follow; overrides "strong music" wording anywhere)
+- Style = the alligator video: soft warm ambient bed (sine/triangle pad chords, slow attack/release, a few gentle plucked notes), steady under the whole video. NO chiptune/saw/square synths, NO music box, NO lo-fi or heavy drums, NO boomy kick/bass.
+- Tone check by measurement (ffmpeg -> numpy FFT of final mix): most energy 120 Hz-1 kHz, sub <120 Hz under about 15%, >4 kHz under about 1.5%. Low-pass music about 2.8 kHz, high-pass about 90 Hz; light ducking (about -3 dB) under voice.
+- SFX: few and gentle only: soft sine thumps, low-passed whooshes and puffs, small glass chimes. No raw white-noise bursts.
+- Voice: clear and in front; rotate Kokoro voices (log which), tested good: af_heart. Speed about 1.1.
+- Master: AAC 48 kHz stereo 128k, loudnorm about -15 LUFS, peak -1.5 dB.
+- Template: videos/tools/warm_mix.py (reads voice.wav + timings.json, writes the mix; edit the SFX cue lines per video).
+- Fixed and reposted with this style: Prince Rupert's drop and honey.
 
 ## Topic freedom (Ayu: do not stick to science only; this overrides "science" in any task prompt)
 - Any broad "facts and explainers" topic is allowed: animals, space, history trivia, psychology of everyday habits, food, money basics, tech, travel and geography, sports trivia without real athletes, life hacks, funny "why does this happen" questions, mini stories.
@@ -29,5 +30,5 @@
 - Keep the corny-joke punchline style unless the stats say another ending works better.
 
 ## Tooling notes
-- vidIQ music/SFX files cannot be downloaded in the sandbox (mcp.vidiq.com and storage.googleapis.com are blocked), so skip vidIQ audio tools and use the layered synthesis in /home/claude/honey/mix.py (lo-fi drums, rhodes chords, bass, reverb, per-event SFX, sidechain duck). Templates: /home/claude/honey (honey.html, vo.py, mix.py), /home/claude/owl. Rebuild from this description if the folders are gone: 1080x1920 canvas scene driven by seek(t), Playwright render at 30 fps, Kokoro voice lines, numpy mix, ffmpeg at 1300k.
+- vidIQ music/SFX files cannot be downloaded in the sandbox (mcp.vidiq.com and storage.googleapis.com are blocked), so skip vidIQ audio tools and use videos/tools/warm_mix.py (warm pad style above; the old lo-fi honey mix is retired). Templates: /home/claude/honey (honey.html, vo.py, mix.py), /home/claude/owl. Rebuild from this description if the folders are gone: 1080x1920 canvas scene driven by seek(t), Playwright render at 30 fps, Kokoro voice lines, numpy mix, ffmpeg at 1300k.
 - Audio check by measurement: voice rms about 0.18 to 0.2, music under voice about 0.04 to 0.06, SFX about 0.05 to 0.1, no clipping.
