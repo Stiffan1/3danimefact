@@ -27,3 +27,7 @@
 - Rotate categories so posts do not look the same; log the category. Test what works and let the stats decide.
 - Still follow the monetisation rules above (no politics, religion, medical claims, gore, real people or news) and keep facts true.
 - Keep the corny-joke punchline style unless the stats say another ending works better.
+
+## Tooling notes
+- vidIQ music/SFX files cannot be downloaded in the sandbox (mcp.vidiq.com and storage.googleapis.com are blocked), so skip vidIQ audio tools and use the layered synthesis in /home/claude/honey/mix.py (lo-fi drums, rhodes chords, bass, reverb, per-event SFX, sidechain duck). Templates: /home/claude/honey (honey.html, vo.py, mix.py), /home/claude/owl. Rebuild from this description if the folders are gone: 1080x1920 canvas scene driven by seek(t), Playwright render at 30 fps, Kokoro voice lines, numpy mix, ffmpeg at 1300k.
+- Audio check by measurement: voice rms about 0.18 to 0.2, music under voice about 0.04 to 0.06, SFX about 0.05 to 0.1, no clipping.
