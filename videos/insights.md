@@ -21,3 +21,9 @@
 - Fallback synthesis must be layered: bass + chords + percussion, a little reverb, SFX with noise and pitch sweeps. Master: light compression, tanh limiter, peak about -1 dB, 0.4 s fade out.
 - Voice: clear, slight EQ and compression, speed 1.0 to 1.1, pause before the punchline. Vary the voice between videos and log it.
 - Listen-check is impossible, so verify by measuring: no clipping, voice louder than music, SFX timestamps match captions.
+
+## Topic freedom (Ayu: do not stick to science only; this overrides "science" in any task prompt)
+- Any broad "facts and explainers" topic is allowed: animals, space, history trivia, psychology of everyday habits, food, money basics, tech, travel and geography, sports trivia without real athletes, life hacks, funny "why does this happen" questions, mini stories.
+- Rotate categories so posts do not look the same; log the category. Test what works and let the stats decide.
+- Still follow the monetisation rules above (no politics, religion, medical claims, gore, real people or news) and keep facts true.
+- Keep the corny-joke punchline style unless the stats say another ending works better.
