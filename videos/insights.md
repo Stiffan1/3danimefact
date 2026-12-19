@@ -13,3 +13,11 @@
 - Original only: every video must be made by us with its own script, voice and animation; no clips or music from other creators. Keep the AI label on.
 - Facts must be true and checkable; no medical claims.
 - Vary format, topic and music so posts do not look mass-produced.
+
+## Audio rules (Ayu wants much stronger music and sound, always follow)
+- Every visual event gets a matching sound (cuts, reveals, counters, impacts, punchline). No silent moments over 1 s except on purpose.
+- Music: pick a style that fits the topic and current trending sounds (vidIQ trending sound search), not the same pad/ukulele every time. Must have rhythm and a clear build, a drop or accent on the punchline, and ducking under the voice (about -10 dB).
+- Prefer real, produced audio: check vidiq_balance, then use vidiq_generate_music for the track and vidiq_sound_effect_search / vidiq_sound_effect_generate for SFX when credits allow (cap about 100 credits per video; if low, fall back to synthesis).
+- Fallback synthesis must be layered: bass + chords + percussion, a little reverb, SFX with noise and pitch sweeps. Master: light compression, tanh limiter, peak about -1 dB, 0.4 s fade out.
+- Voice: clear, slight EQ and compression, speed 1.0 to 1.1, pause before the punchline. Vary the voice between videos and log it.
+- Listen-check is impossible, so verify by measuring: no clipping, voice louder than music, SFX timestamps match captions.
