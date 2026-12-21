@@ -20,6 +20,8 @@
 - Facts must be true and checkable; no medical claims.
 - Vary format, topic and music so posts do not look mass-produced.
 
+- [low] Reference format from Ayu (doctorhaw 'Can cows make red milk?', ~3M likes): 20 s absurd 'what if X ate only Y' question as hook, fake-serious composition cutaway (container filling with labelled layers), 1-2 word captions, absurd-logic punchline. Tested 2026-12-21 with flamingo/blueberries; avoid its weapon joke (monetisation).
+
 ## Audio rules (Ayu, 2026-12-19: alligator audio = good; owl, drop, honey = bad. Always follow; overrides "strong music" wording anywhere)
 - Style = the alligator video: soft warm ambient bed (sine/triangle pad chords, slow attack/release, a few gentle plucked notes), steady under the whole video. NO chiptune/saw/square synths, NO music box, NO lo-fi or heavy drums, NO boomy kick/bass.
 - Tone check by measurement (ffmpeg -> numpy FFT of final mix): most energy 120 Hz-1 kHz, sub <120 Hz under about 15%, >4 kHz under about 1.5%. Low-pass music about 2.8 kHz, high-pass about 90 Hz; light ducking (about -3 dB) under voice.
