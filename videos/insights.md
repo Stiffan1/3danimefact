@@ -2,6 +2,7 @@
 ## Performance (Windsor, read 2026-12-21; 5 posts from 2026-12-19)
 - Views: alligator 1415 (skip 37%, avg watch 13.1 s), octopus 1194 (35%, 10.1 s), owl 193 (57%, 9.4 s), honey 188 (44%, 10.4 s), Rupert's drop 140 (32%, 13.0 s). Saves and shares 0 on all.
 - [medium] The first 2 posts of the day got 6-10x the reach of the 3 later same-day posts: post at most 2 reels a day, spaced 10+ h apart (the twice-a-day schedule is the cap).
+- [low] Early read 2026-12-21 18:57 IST (<24 h, recheck): Venus 1328 views/41% skip, flamingo what-if 1588/33% (13.8 s watch, first save), buffalo what-if 1485/34%, train 3D low-poly 596/56% skip, 7.7 s watch. 4 posts in 1 h each still reached ~1100, so the same-day cap rule may be about timing, not count. What-if questions hook best (lowest skip); three.js low-poly look skipped most.
 - [low] Owl (music box + am_adam) had the worst skip rate (57%); warm-pad posts skip 32-44%. Keep the warm-pad audio rules.
 - [low] Avg watch is only 9-13 s of 30 s: hook needs the full claim on screen at frame 0 (title + character), and a visual change every 3-4 s.
 - [low] Winning captions were one short punchy line + hashtags; long explainer captions did no better. Keep captions to the hook line.
