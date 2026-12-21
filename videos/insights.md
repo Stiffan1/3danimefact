@@ -39,6 +39,7 @@
 
 ## Tooling notes
 - Voice: pip kokoro needs huggingface.co (blocked). Use kokoro-onnx (pip) with model files from GitHub: github.com/thewh1teagle/kokoro-onnx/releases/download/model-files-v1.0/{kokoro-v1.0.onnx,voices-v1.0.bin}. Template /home/claude/venus (vo.py, venus.html, render.js, mix.py).
+- Male Kokoro voices (am_michael) push sub >15% and >4k over 1.5%: on the voice use a 4th-order 135 Hz high-pass, and on the full mix a 2nd-order 100 Hz high-pass plus a 4.2 kHz low-pass (scipy butter + sosfilt). Passed at sub 5.8%, >4k 0.6%.
 - Mix gain that measured right (2026-12-21): music *0.42, music high-pass 130 Hz, SFX *0.45 -> full-mix sub 4.5%, >4k 0.7%, -15.3 LUFS. Old *0.8 was too loud.
 - vidIQ credits were 23 on 2026-12-21 (reset 2027-01-19); skip paid research while under 25 to keep the 20 reserve.
 - vidIQ music/SFX files cannot be downloaded in the sandbox (mcp.vidiq.com and storage.googleapis.com are blocked), so skip vidIQ audio tools and use videos/tools/warm_mix.py (warm pad style above; the old lo-fi honey mix is retired). Templates: /home/claude/honey (honey.html, vo.py, mix.py), /home/claude/owl. Rebuild from this description if the folders are gone: 1080x1920 canvas scene driven by seek(t), Playwright render at 30 fps, Kokoro voice lines, numpy mix, ffmpeg at 1300k.
