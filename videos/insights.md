@@ -44,3 +44,9 @@
 - vidIQ credits were 23 on 2026-12-21 (reset 2027-01-19); skip paid research while under 25 to keep the 20 reserve.
 - vidIQ music/SFX files cannot be downloaded in the sandbox (mcp.vidiq.com and storage.googleapis.com are blocked), so skip vidIQ audio tools and use videos/tools/warm_mix.py (warm pad style above; the old lo-fi honey mix is retired). Templates: /home/claude/honey (honey.html, vo.py, mix.py), /home/claude/owl. Rebuild from this description if the folders are gone: 1080x1920 canvas scene driven by seek(t), Playwright render at 30 fps, Kokoro voice lines, numpy mix, ffmpeg at 1300k.
 - Audio check by measurement: voice rms about 0.18 to 0.2, music under voice about 0.04 to 0.06, SFX about 0.05 to 0.1, no clipping.
+
+## Humour rules (Ayu, 2026-12-21; reference: 3D toast reel with ~604K likes that ends on the buttered-cat joke)
+- Every reel must be funny, not only informative. Structure: hook claim (0-2 s) -> 3-4 quick fact beats -> last 5-7 s = an ABSURD "logical" extension of the fact, shown literally on screen (e.g. cats land on feet + toast lands butter-down -> tape toast to a cat -> it spins forever and powers a town).
+- Use a running visual gag through the middle (a counter going up like "BUTTER DOWN 11/11", a cartoon tester reacting: jaw drop, facepalm, eating the evidence).
+- End on a pun or one-word punchline in big yellow text (e.g. "PURR-FECT", "TOAST-ALLY SOLVED").
+- Keep jokes harmless and on-policy: no violence or injury; if an animal is in the gag, keep it cartoon-safe and add a tiny "(joke!)" tag.
