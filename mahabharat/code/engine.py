@@ -48,11 +48,18 @@ class Episode:
             os.environ.setdefault('HF_HUB_DISABLE_XET', '1')
             from faster_whisper import WhisperModel
             m = WhisperModel('small', device='cpu', compute_type='int8')
-            audio = np.fromfile(raw, dtype=np.float32); words = []
-            for off in range(0, len(audio), 16000 * 20):          # 20 s windows: Whisper can't skip a stretch
-                segs, _ = m.transcribe(audio[off:off + 16000 * 20], language='hi', word_timestamps=True,
+            audio = np.fromfile(raw, dtype=np.float32); words = []; N = len(audio) / 16000
+            # two passes of 20 s windows, offset by 10 s; keep only words from the middle of each window,
+            # because Whisper skips or invents words near a window's edges
+            for start in range(0, int(N) + 1, 10):
+                segs, _ = m.transcribe(audio[start * 16000:(start + 20) * 16000], language='hi', word_timestamps=True,
                                        beam_size=1, condition_on_previous_text=False, vad_filter=False)
-                words += [(w.start + off / 16000, w.end + off / 16000, w.word) for sg in segs for w in sg.words]
+                lo = 0 if start == 0 else 5; hi = 15 if start + 20 < N else 20
+                words += [(w.start + start, w.end + start, w.word) for sg in segs for w in sg.words if lo <= w.start < hi]
+            words.sort()
+            from collections import Counter
+            dup = Counter(round(w[0], 1) for w in words)
+            words = [w for w in words if dup[round(w[0], 1)] <= 2]  # drop hallucinated bursts
             json.dump(words, open(cache, 'w'), ensure_ascii=False)
         words = json.load(open(cache))
         wl = np.array([max(_letters(w[2]), 1) for w in words], float); wc = np.concatenate([[0], np.cumsum(wl)]) / wl.sum()
