@@ -8,6 +8,7 @@ from puppet import rgb, ellipse
 
 W, H, FPS = 1080, 1920, 30
 END_CARD = 3.0
+CAP_BAND = 250   # bottom strip reserved for captions
 
 def chunks_of(script, maxlen=46):
     parts = [p.strip() for p in re.split(r'(?<=[।!?])\s+', script.strip()) if p.strip()]
@@ -87,12 +88,12 @@ class Episode:
         def ts(t): return f"{int(t//3600)}:{int(t%3600//60):02d}:{t%60:05.2f}"
         L = ["[Script Info]", "ScriptType: v4.00+", f"PlayResX: {W}", f"PlayResY: {H}", "", "[V4+ Styles]",
              "Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding",
-             "Style: Cap,Noto Sans Devanagari,64,&H00FFFFFF,&H00FFFFFF,&H00101010,&H80000000,-1,0,0,0,100,100,0,0,1,6,2,2,70,70,250,1",
+             "Style: Cap,Noto Sans Devanagari,58,&H00FFFFFF,&H00FFFFFF,&H00101010,&H80000000,-1,0,0,0,100,100,0,0,1,3,0,5,60,60,0,1",
              "Style: Title,Noto Sans Devanagari,132,&H0036C8F5,&H0036C8F5,&H00102040,&H80000000,-1,0,0,0,100,100,0,0,1,7,3,8,40,40,170,1",
              "Style: Sub,Noto Sans Devanagari,56,&H00F0F0F0,&H00F0F0F0,&H00102040,&H80000000,-1,0,0,0,100,100,0,0,1,5,2,8,40,40,330,1",
              "", "[Events]", "Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text"]
         for c, s, e in zip(self.chunks, self.starts, self.ends):
-            L.append(f"Dialogue: 0,{ts(s)},{ts(e)},Cap,,0,0,0,,{{\\fad(120,80)}}{c}")
+            L.append(f"Dialogue: 0,{ts(s)},{ts(e)},Cap,,0,0,0,,{{\\an5\\pos(540,{H - CAP_BAND // 2 + 4})\\fad(120,80)}}{c}")
         t1 = min(self.starts[2] if len(self.starts) > 2 else 6, 7)
         L.append(f"Dialogue: 1,{ts(0.2)},{ts(t1)},Title,,0,0,0,,{{\\fad(400,300)}}महाभारत")
         L.append(f"Dialogue: 1,{ts(0.6)},{ts(t1)},Sub,,0,0,0,,{{\\fad(400,300)}}एपिसोड {self.num} · {self.title}")
@@ -135,7 +136,12 @@ class Episode:
             else:
                 k = max(i for i in range(len(scenes)) if bounds[i] <= t)
                 p = (t - bounds[k]) / max(bounds[k + 1] - bounds[k], 0.01)
-                ctx.save(); scenes[k][1](ctx, t, p, self, self.ci_at(t)); ctx.restore()
+                ctx.save(); ctx.translate(0, -CAP_BAND); ctx.translate(W / 2, H); ctx.scale(1.15, 1.15); ctx.translate(-W / 2, -H); scenes[k][1](ctx, t, p, self, self.ci_at(t)); ctx.restore()
+                g = cairo.LinearGradient(0, H - CAP_BAND - 60, 0, H)          # caption band, clear of characters
+                g.add_color_stop_rgba(0, 0.05, 0.03, 0.02, 0); g.add_color_stop_rgba(0.25, 0.05, 0.03, 0.02, 0.9)
+                g.add_color_stop_rgba(1, 0.05, 0.03, 0.02, 0.95)
+                ctx.rectangle(0, H - CAP_BAND - 60, W, CAP_BAND + 60); ctx.set_source(g); ctx.fill()
+                ctx.rectangle(0, H - CAP_BAND, W, 4); ctx.set_source_rgba(0.96, 0.77, 0.26, 0.7); ctx.fill()
             for b in bounds[1:]:
                 d = abs(t - b)
                 if d < 0.2: ctx.set_source_rgba(0, 0, 0, 1 - d / 0.2); ctx.paint()
