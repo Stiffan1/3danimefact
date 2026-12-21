@@ -6,3 +6,4 @@
 | 2026-12-19 | owl head turn (270 deg, 14 neck bones) | 18121490960152112 | 2D canvas, night scene | calm pad + music box | am_adam | sciencefacts owl animalfacts funfacts didyouknow | 30s |
 | 2026-12-19 18:00 UTC (23:30 IST Sat) | Prince Rupert's drop (REPOSTED warm audio; old 18122833955034867) | 17922054681499008 | 2D canvas, cartoon drop, physics | warm ambient pad | af_heart | sciencefacts physics princerupertsdrop glass didyouknow | 30s |
 | 2026-12-19 | honey never spoils (food) (REPOSTED warm audio; old 18089340386359680) | 18198228124404883 | 2D canvas, honey jar | warm ambient pad | af_heart | funfacts honey foodfacts didyouknow bees | 30s |
+| 2026-12-21 06:45 UTC (12:15 IST Mon) | Venus day longer than its year (space) | 18127041466821697 | 2D canvas, cute Venus, race bars, washing-machine punchline | warm ambient pad | af_bella | didyouknow venus spacefacts astronomy solarsystem | 30s |

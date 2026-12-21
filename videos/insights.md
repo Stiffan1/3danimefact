@@ -1,5 +1,11 @@
 # Insights (updated by daily run; low confidence until 3+ posts support a rule)
-- No performance data yet (all posts <24h old as of 2026-12-19). Rules below are research-based, confidence LOW until 3+ posts support them.
+## Performance (Windsor, read 2026-12-21; 5 posts from 2026-12-19)
+- Views: alligator 1415 (skip 37%, avg watch 13.1 s), octopus 1194 (35%, 10.1 s), owl 193 (57%, 9.4 s), honey 188 (44%, 10.4 s), Rupert's drop 140 (32%, 13.0 s). Saves and shares 0 on all.
+- [medium] The first 2 posts of the day got 6-10x the reach of the 3 later same-day posts: post at most 2 reels a day, spaced 10+ h apart (the twice-a-day schedule is the cap).
+- [low] Owl (music box + am_adam) had the worst skip rate (57%); warm-pad posts skip 32-44%. Keep the warm-pad audio rules.
+- [low] Avg watch is only 9-13 s of 30 s: hook needs the full claim on screen at frame 0 (title + character), and a visual change every 3-4 s.
+- [low] Winning captions were one short punchy line + hashtags; long explainer captions did no better. Keep captions to the hook line.
+- No shares/saves yet: try a 'surprising comparison' topic people send to friends (Venus day>year, 2026-12-21, is the first test).
 - [low] Niche outliers (vidIQ, Dec 2026): animal/space/physics facts as fast 2D/3D animation with bold on-screen title in first 3 s and immediate music (synth-pop, bouncy, nature-doc ambient). Counting/comparison and "what if" hypotheticals break out most.
 - [low] Trending TikTok niche sound: nature-documentary ambient loop. Planned A/B: synth-pop vs ambient vs ukulele, compare reach/skip rate once 24h+ data exists.
 - Tech: export audio AAC 48 kHz stereo, loudnorm -14 LUFS. 24 kHz mono audio made Instagram reject the file (container ERROR). Rename file if re-pushing (raw.githubusercontent caches ~5 min). Pull --rebase before push (parallel runs).
@@ -30,5 +36,8 @@
 - Keep the corny-joke punchline style unless the stats say another ending works better.
 
 ## Tooling notes
+- Voice: pip kokoro needs huggingface.co (blocked). Use kokoro-onnx (pip) with model files from GitHub: github.com/thewh1teagle/kokoro-onnx/releases/download/model-files-v1.0/{kokoro-v1.0.onnx,voices-v1.0.bin}. Template /home/claude/venus (vo.py, venus.html, render.js, mix.py).
+- Mix gain that measured right (2026-12-21): music *0.42, music high-pass 130 Hz, SFX *0.45 -> full-mix sub 4.5%, >4k 0.7%, -15.3 LUFS. Old *0.8 was too loud.
+- vidIQ credits were 23 on 2026-12-21 (reset 2027-01-19); skip paid research while under 25 to keep the 20 reserve.
 - vidIQ music/SFX files cannot be downloaded in the sandbox (mcp.vidiq.com and storage.googleapis.com are blocked), so skip vidIQ audio tools and use videos/tools/warm_mix.py (warm pad style above; the old lo-fi honey mix is retired). Templates: /home/claude/honey (honey.html, vo.py, mix.py), /home/claude/owl. Rebuild from this description if the folders are gone: 1080x1920 canvas scene driven by seek(t), Playwright render at 30 fps, Kokoro voice lines, numpy mix, ffmpeg at 1300k.
 - Audio check by measurement: voice rms about 0.18 to 0.2, music under voice about 0.04 to 0.06, SFX about 0.05 to 0.1, no clipping.
