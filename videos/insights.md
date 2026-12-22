@@ -31,7 +31,7 @@
 - Tone check by measurement (ffmpeg -> numpy FFT of final mix): most energy 120 Hz-1 kHz, sub <120 Hz under about 15%, >4 kHz under about 1.5%. Low-pass music about 2.8 kHz, high-pass about 90 Hz; light ducking (about -3 dB) under voice.
 - SFX: few and gentle only: soft sine thumps, low-passed whooshes and puffs, small glass chimes. No raw white-noise bursts.
 - Voice: clear and in front; rotate Kokoro voices (log which), tested good: af_heart. Speed about 1.1.
-- Master: AAC 48 kHz stereo 128k, about -15 LUFS, peak -1.5 dB. ffmpeg loudnorm overshot peaks; instead gain to -15 LUFS with pyloudnorm + soft tanh limiter in Python, then encode without loudnorm (2026-12-22: -15.0 LUFS, TP -1.3).
+- Master: AAC 48 kHz stereo 128k, about -15 LUFS, peak -1.5 dB. ffmpeg loudnorm overshot peaks; instead gain to -15 LUFS with pyloudnorm + soft tanh limiter in Python, then encode without loudnorm (2026-12-22: -15.0 LUFS, TP -1.3). Measure pyloudnorm on the STEREO array: dual-mono reads 3 dB louder than mono (mono-measured -15 came out -12.1 in ffmpeg). Limiter ceiling 0.72 gives TP about -1.9 after AAC (0.84 overshot to -0.4). Template: tools/templates/mix_jupiter.py.
 - Template: videos/tools/warm_mix.py (reads voice.wav + timings.json, writes the mix; edit the SFX cue lines per video).
 - Fixed and reposted with this style: Prince Rupert's drop and honey.
 
