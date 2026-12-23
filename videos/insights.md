@@ -35,7 +35,9 @@
 
 - [low] Reference format from Ayu (doctorhaw 'Can cows make red milk?', ~3M likes): 20 s absurd 'what if X ate only Y' question as hook, fake-serious composition cutaway (container filling with labelled layers), 1-2 word captions, absurd-logic punchline. Tested 2026-12-21 with flamingo/blueberries; avoid its weapon joke (monetisation).
 
-## Audio rules (Ayu, 2026-12-19: alligator audio = good; owl, drop, honey = bad. Always follow; overrides "strong music" wording anywhere)
+## Audio rules (default = the warm "alligator" style below)
+- UPDATE (Ayu, 2026-12-23): audio style may now change based on research and stats. The daily performance check decides; if "Current rules" or a "Today's topics" slot names an audio style (beat, tempo, instruments, SFX, music-only), it overrides the style, NO-list and tone-check limits below, for that slot only. No style named = use the warm default. Always keep: original music only, no clipping, about -15 LUFS, 48 kHz stereo, voice clearly above music. Log the audio style of every reel.
+- Ayu's past feedback (2026-12-19): alligator audio good; owl, drop, honey bad.
 - Style = the alligator video: soft warm ambient bed (sine/triangle pad chords, slow attack/release, a few gentle plucked notes), steady under the whole video. NO chiptune/saw/square synths, NO music box, NO lo-fi or heavy drums, NO boomy kick/bass.
 - Tone check by measurement (ffmpeg -> numpy FFT of final mix): most energy 120 Hz-1 kHz, sub <120 Hz under about 15%, >4 kHz under about 1.5%. Low-pass music about 2.8 kHz, high-pass about 90 Hz; light ducking (about -3 dB) under voice.
 - SFX: few and gentle only: soft sine thumps, low-passed whooshes and puffs, small glass chimes. No raw white-noise bursts.
