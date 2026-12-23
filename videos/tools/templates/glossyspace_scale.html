@@ -1,0 +1,119 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"><style>html,body{margin:0;background:#000}canvas{display:block}</style></head><body>
+<canvas id="c" width="1080" height="1920"></canvas>
+<script>
+window.DURATION=20.0;
+const C=document.getElementById('c'),X=C.getContext('2d'),W=1080,H=1920,F="'Archivo Black'";
+function mul(a){return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+const R=mul(7),stars=[...Array(170)].map(()=>({x:R()*W,y:R()*1500,r:.8+R()*2.4,p:R()*6}));
+const craters=[...Array(9)].map(()=>({x:R()*1400-160,y:R()*120,r:20+R()*45}));
+// scenes: start, name, kg (shown), label, sky top, sky bottom, ground, ground2, float (jump height), squish
+const S=[
+ {t:0,  n:'EARTH', kg:70,  lab:'70 kg', a:'#1d2a6b',b:'#3d63c9',g:'#3fa34d',g2:'#2b7a37',fl:0, sq:1},
+ {t:4.9,n:'MOON',  kg:12,  lab:'about 12 kg',a:'#07071a',b:'#1b1b3a',g:'#b9b9c4',g2:'#8d8d9a',fl:140,sq:1},
+ {t:6.75,n:'MARS', kg:26,  lab:'about 26 kg',a:'#3a1420',b:'#b4563a',g:'#c5532c',g2:'#963a1d',fl:70,sq:1},
+ {t:8.65,n:'PLUTO',kg:5,   lab:'about 5 kg', a:'#0b0b22',b:'#2a2a52',g:'#e8d9c2',g2:'#c2ad8f',fl:190,sq:1},
+ {t:10.4,n:'JUPITER',kg:165,lab:'about 165 kg',a:'#5a3417',b:'#d69a5c',g:'#e0b07a',g2:'#a8693a',fl:0,sq:.72},
+ {t:13.3,n:'THE SUN',kg:1950,lab:'about 2 TONNES',a:'#7a1d00',b:'#ff8a1f',g:'#ffcf3a',g2:'#ff9a1a',fl:0,sq:.6},
+];
+const ease=x=>x<0?0:x>1?1:x*x*(3-2*x), cl=(x,a,b)=>Math.max(a,Math.min(b,x));
+function hex(h){return[1,3,5].map(i=>parseInt(h.substr(i,2),16))}
+function mix(h1,h2,u){const a=hex(h1),b=hex(h2);return`rgb(${a.map((v,i)=>Math.round(v+(b[i]-v)*u)).join(',')})`}
+function sceneAt(t){let i=0;for(let k=0;k<S.length;k++)if(t>=S[k].t)i=k;return i}
+function txt(s,x,y,size,fill,stroke=14,align='center',maxW=960){X.font=`${size}px ${F}`;let w=X.measureText(s).width;if(w>maxW){size=size*maxW/w;X.font=`${size}px ${F}`}
+ X.textAlign=align;X.textBaseline='middle';X.lineJoin='round';X.lineWidth=stroke;X.strokeStyle='#160f2e';X.strokeText(s,x,y);X.fillStyle=fill;X.fillText(s,x,y)}
+function rr(x,y,w,h,r){X.beginPath();X.roundRect(x,y,w,h,r)}
+// astronaut drawn at feet (0,0)
+function astronaut(t,sq,shades,shock){
+ X.save();X.scale(1/Math.sqrt(sq)*1.0,sq);X.lineWidth=9;X.strokeStyle='#160f2e';
+ const sw=Math.sin(t*5)*6;
+ // legs
+ X.fillStyle='#f1f1f6';rr(-62,-120,50,120,22);X.fill();X.stroke();rr(12,-120,50,120,22);X.fill();X.stroke();
+ X.fillStyle='#ff7a2f';rr(-70,-28,64,30,12);X.fill();X.stroke();rr(6,-28,64,30,12);X.fill();X.stroke();
+ // backpack
+ X.fillStyle='#c9c9d6';rr(-105,-330,210,170,30);X.fill();X.stroke();
+ // body
+ X.fillStyle='#f7f7fb';rr(-90,-300,180,200,60);X.fill();X.stroke();
+ X.fillStyle='#ff7a2f';rr(-40,-250,80,50,12);X.fill();X.stroke();
+ X.fillStyle='#3fd0ff';X.beginPath();X.arc(-14,-225,9,0,7);X.fill();X.fillStyle='#ffd23f';X.beginPath();X.arc(16,-225,9,0,7);X.fill();
+ // arms (wave)
+ X.save();X.translate(-90,-270);X.rotate(.5+sw*.02+(shock?-1.4:0));X.fillStyle='#f1f1f6';rr(-24,0,48,120,22);X.fill();X.stroke();X.restore();
+ X.save();X.translate(90,-270);X.rotate(-.5-sw*.02+(shock?1.4:0));X.fillStyle='#f1f1f6';rr(-24,0,48,120,22);X.fill();X.stroke();X.restore();
+ // helmet
+ X.fillStyle='#f7f7fb';X.beginPath();X.arc(0,-385,105,0,7);X.fill();X.stroke();
+ X.fillStyle='#24305e';rr(-78,-440,156,110,50);X.fill();X.stroke();
+ // face in visor
+ X.fillStyle='#fff';
+ if(shades){X.fillStyle='#111';rr(-66,-412,58,34,12);X.fill();rr(8,-412,58,34,12);X.fill();X.fillRect(-10,-402,20,8);}
+ else{const eo=shock?16:12;X.beginPath();X.arc(-28,-395,eo,0,7);X.arc(28,-395,eo,0,7);X.fill();X.fillStyle='#160f2e';X.beginPath();X.arc(-28,-393,6,0,7);X.arc(28,-393,6,0,7);X.fill();}
+ X.strokeStyle='#fff';X.lineWidth=6;X.beginPath();if(shock){X.ellipse(0,-352,14,16,0,0,7)}else X.arc(0,-365,18,.2*Math.PI,.8*Math.PI);X.stroke();
+ X.fillStyle='rgba(255,255,255,.35)';X.beginPath();X.ellipse(-44,-424,16,9,-.5,0,7);X.fill();
+ X.restore();
+}
+// scale with display
+function scale(val,txtv,strain,broken,bt){
+ X.save();X.lineWidth=9;X.strokeStyle='#160f2e';
+ X.fillStyle='#ffffff';rr(-190,0,380,70,26);X.fill();X.stroke();
+ X.fillStyle='#e9e9f2';rr(-170,50,340,14,7);X.fill();
+ // display box on front
+ X.fillStyle='#1b2a22';rr(-120,10,240,46,12);X.fill();X.stroke();
+ X.fillStyle=broken?'#ff4d4d':'#7dff9a';X.font=`40px ${F}`;X.textAlign='center';X.textBaseline='middle';X.fillText(txtv,0,34);
+ X.restore();
+ if(broken){ // springs flying
+  for(let k=0;k<4;k++){const u=cl(bt-k*.05,0,2),dir=k%2?1:-1;const x=dir*(60+k*30)+dir*u*260,y=-u*700+u*u*420+40;
+   X.save();X.translate(x,y);X.rotate(u*6*dir);X.strokeStyle='#d9d9e6';X.lineWidth=10;X.beginPath();for(let j=0;j<=40;j++){const a=j/40*Math.PI*8;X.lineTo(Math.cos(a)*18,-j*2.2)}X.stroke();X.restore();}
+ }
+}
+function ground(sc,y,t){
+ X.fillStyle=sc.g;X.beginPath();X.ellipse(W/2,y+900,1300,900,0,Math.PI,2*Math.PI);X.lineTo(W+400,H+50);X.lineTo(-400,H+50);X.fill();
+ X.fillStyle=sc.g2;
+ if(sc.n==='MOON'||sc.n==='PLUTO'||sc.n==='MARS')for(const c of craters){X.beginPath();X.ellipse(c.x,y+70+c.y,c.r*1.3,c.r*.45,0,0,7);X.fill();}
+ if(sc.n==='JUPITER'){for(let k=0;k<6;k++){X.fillStyle=k%2?'#c4814a':'#f2d1a4';X.fillRect(-50,y+60+k*55+Math.sin(t*2+k)*8,W+100,26)}}
+ if(sc.n==='EARTH'){X.fillStyle='#2b7a37';for(let k=0;k<14;k++){const x=k*85+20;X.beginPath();X.moveTo(x,y+40);X.lineTo(x+12,y+10+Math.sin(t*3+k)*5);X.lineTo(x+24,y+40);X.fill();}}
+ if(sc.n==='THE SUN'){for(let k=0;k<10;k++){const u=(t*.6+k*.13)%1;X.fillStyle=`rgba(255,240,170,${.6*(1-u)})`;X.beginPath();X.arc(80+k*100,y+120-u*80,18+u*20,0,7);X.fill();}}
+}
+window.seek=function(t){
+ const i=sceneAt(t),sc=S[i],pv=S[Math.max(0,i-1)],u=i?ease((t-sc.t)/.55):1;
+ // loop blend: last 0.7 s fade to Earth palette
+ const lp=ease((t-19.3)/.7);
+ let a=mix(pv.a,sc.a,u),b=mix(pv.b,sc.b,u);
+ if(lp>0){a=mix(sc.a,S[0].a,lp);b=mix(sc.b,S[0].b,lp)}
+ const g=X.createLinearGradient(0,0,0,H);g.addColorStop(0,a);g.addColorStop(1,b);X.fillStyle=g;X.fillRect(0,0,W,H);
+ for(const s of stars){X.fillStyle=`rgba(255,255,255,${(.35+.35*Math.sin(t*2+s.p))*(sc.n==='EARTH'||sc.n==='THE SUN'?.35:1)})`;X.beginPath();X.arc(s.x,s.y,s.r,0,7);X.fill();}
+ // Sun glow
+ if(sc.n==='THE SUN'){const gg=X.createRadialGradient(W/2,1500,100,W/2,1500,1300);gg.addColorStop(0,'rgba(255,240,150,.55)');gg.addColorStop(1,'rgba(255,120,0,0)');X.fillStyle=gg;X.fillRect(0,0,W,H)}
+ // ground rises in for new scene
+ const gy=1530;
+ if(t>=19.3){ground(sc,gy+lp*500,t);ground(S[0],gy+(1-lp)*500,t)} else if(i&&u<1){ground(pv,gy+u*500,t);ground(sc,gy+(1-u)*500,t)} else ground(sc,gy,t);
+ // value counter
+ let val=sc.kg; if(i){const cu=cl((t-sc.t-.2)/(sc.n==='THE SUN'?1.4:.6),0,1);val=pv.kg+(sc.kg-pv.kg)*ease(cu)}
+ const broken=t>=15.1&&t<19.3, bt=t-15.1;
+ let disp=Math.round(val)+' kg'; if(broken) disp=(Math.floor(t*6)%2?'ERR':'ERROR'); if(t>=19.3)disp='70 kg';
+ // astronaut bounce
+ const ph=(t-sc.t), fl=sc.fl*(i?u:1); const hop=fl*Math.abs(Math.sin(ph*Math.PI/1.6));
+ const sqv=(i&&u<1?pv.sq+(sc.sq-pv.sq)*u:sc.sq)*(1+.02*Math.sin(t*6));
+ const shake=(sc.n==='THE SUN'&&t<15.1&&t>13.6)?Math.sin(t*90)*6:0;
+ X.save();X.translate(W/2+shake,gy-75);X.scale(1.45,1.45);
+ const sq2=(t>=19.3)?sqv+(1-sqv)*lp:sqv;
+ scale(val,disp,0,broken,bt);
+ X.translate(0,-hop);astronaut(t,sq2,sc.n==='THE SUN'&&t<19.3,broken&&t<16.6);
+ X.restore();
+ // TOP TITLE
+ if(t<2.6){const p=1;txt('YOUR WEIGHT',W/2,300,118,'#ffffff',18);txt('ON EVERY PLANET?',W/2,430,104,'#ffd23f',18);txt('same you • same bathroom scale',W/2,540,44,'#ffffff',10);}
+ else if(t<16.6||t>=19.3){
+  const nm=t>=19.3?'EARTH':sc.n, lab=t>=19.3?'70 kg':sc.lab;
+  const pop=i&&t<19.3?1+.18*Math.max(0,1-(t-sc.t)/.35):1;
+  X.save();X.translate(W/2,300);X.scale(pop,pop);txt(nm,0,0,130,'#ffffff',18);X.restore();
+  txt(lab,W/2,440,sc.n==='THE SUN'&&t<19.3?96:88,sc.n==='THE SUN'&&t<19.3?'#ffd23f':'#7dff9a',16);
+  if(sc.n==='JUPITER'&&t<13.3)txt('(no solid ground, joke!)',W/2,530,38,'#ffffff',9);
+  if(sc.n==='THE SUN'&&t<16.6)txt('(fireproof scale, joke!)',W/2,530,38,'#ffffff',9);
+ }
+ else { const p=1+.25*Math.max(0,1-(t-16.6)/.3);X.save();X.translate(W/2,330);X.scale(p,p);txt('SCALE FAIL!',0,0,150,'#ffd23f',22);X.restore();
+  txt('same you • different gravity',W/2,470,52,'#ffffff',12);}
+ if(broken&&bt<1.2){const p=ease(bt/.2);X.save();X.translate(W/2+250,820);X.rotate(-.2);X.scale(p,p);txt('BOING!',0,0,90,'#ff5fa2',16);X.restore();}
+ // progress ladder
+ const names=['EARTH','MOON','MARS','PLUTO','JUPITER','SUN'];const ci=t>=19.3?0:i;
+ X.fillStyle='rgba(22,15,46,.55)';rr(W/2-370,1745,740,90,45);X.fill();
+ for(let k=0;k<6;k++){const x=W/2+(k-2.5)*120,y=1790,on=k===ci;X.fillStyle=k<=ci?'#ffd23f':'rgba(255,255,255,.35)';X.strokeStyle='#160f2e';X.lineWidth=6;X.beginPath();X.arc(x,y,on?26:16,0,7);X.fill();X.stroke();}
+};
+window.ready=document.fonts.load(`40px ${F}`);
+</script></body></html>
