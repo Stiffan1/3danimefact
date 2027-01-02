@@ -1,0 +1,199 @@
+<!doctype html><html><head><meta charset="utf-8">
+<style>@font-face{font-family:AB;src:url(ab.ttf)}html,body{margin:0;background:#f3dcc0;overflow:hidden}#c3,#hud{position:absolute;left:0;top:0;width:1080px;height:1920px}</style>
+<script type="importmap">{"imports":{"three":"./node_modules/three/build/three.module.js","three/addons/":"./node_modules/three/examples/jsm/"}}</script>
+</head><body><canvas id="c3" width="1080" height="1920"></canvas><canvas id="hud" width="1080" height="1920"></canvas>
+<script type="module">
+import * as THREE from 'three';
+import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js';
+const W=1080,H=1920;
+function mulberry32(a){return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+const cl=(x,a=0,b=1)=>Math.max(a,Math.min(b,x)),ease=x=>{x=cl(x);return x<.5?4*x*x*x:1-Math.pow(-2*x+2,3)/2},
+ back=x=>{x=cl(x);const c1=1.70158,c3=c1+1;return 1+c3*Math.pow(x-1,3)+c1*Math.pow(x-1,2)},lerp=(a,b,u)=>a+(b-a)*u;
+let TM;try{TM=await (await fetch('timings.json')).json()}catch(e){TM=[0,2.6,7.4,12.0,16.4,20.6,27.2].map((s,i,a)=>({start:s,end:(a[i+1]||29.6)-0.15}))}
+const T=TM.map(x=>x.start),E=TM.map((x,i)=>i<TM.length-1?TM[i+1].start:x.end);const DUR=window.DURATION=Math.round((TM[TM.length-1].end+0.9)*10)/10;
+// ---------- renderer ----------
+const rd=new THREE.WebGLRenderer({canvas:document.getElementById('c3'),antialias:true,preserveDrawingBuffer:true});
+rd.setPixelRatio(1);rd.setSize(W,H,false);rd.shadowMap.enabled=true;rd.shadowMap.type=THREE.PCFSoftShadowMap;
+rd.toneMapping=THREE.ACESFilmicToneMapping;rd.toneMappingExposure=1.05;rd.outputColorSpace=THREE.SRGBColorSpace;
+const sc=new THREE.Scene();sc.background=new THREE.Color('#f3dcc0');
+const cam=new THREE.PerspectiveCamera(40,W/H,0.01,50);
+sc.add(new THREE.HemisphereLight('#fff6e8','#9c8f80',1.25));
+const key=new THREE.DirectionalLight('#fff1dc',2.2);key.position.set(-3,6,4);key.castShadow=true;key.shadow.mapSize.set(1024,1024);
+Object.assign(key.shadow.camera,{left:-2.5,right:2.5,top:2.5,bottom:-2.5,near:1,far:20});key.shadow.radius=6;key.shadow.bias=-0.0008;sc.add(key);
+const fill=new THREE.DirectionalLight('#dbe8ff',0.6);fill.position.set(4,2,3);sc.add(fill);
+function noiseTex(seed,scale=1){const c=document.createElement('canvas');c.width=c.height=256;const x=c.getContext('2d');const r=mulberry32(seed);
+ x.fillStyle='#808080';x.fillRect(0,0,256,256);for(let i=0;i<2600;i++){const g=100+r()*70|0;x.fillStyle=`rgba(${g},${g},${g},${0.25+r()*0.3})`;const s=1+r()*5*scale;x.beginPath();x.arc(r()*256,r()*256,s,0,7);x.fill()}
+ for(let i=0;i<40;i++){x.strokeStyle=`rgba(90,90,90,${0.15+r()*0.2})`;x.lineWidth=1+r()*2;x.beginPath();const cx=r()*256,cy=r()*256,rr=6+r()*14;x.arc(cx,cy,rr,r()*6,r()*6+2);x.stroke()}
+ const t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;return t}
+const BUMP=noiseTex(7);
+function clay(col,o={}){return new THREE.MeshStandardMaterial({color:col,roughness:o.r??0.88,metalness:o.m??0,bumpMap:BUMP,bumpScale:o.b??0.035,transparent:!!o.op,opacity:o.op??1,emissive:o.em||'#000',emissiveIntensity:o.ei||0})}
+function mesh(g,m,par=sc,sh=true){const o=new THREE.Mesh(g,m);o.castShadow=sh;o.receiveShadow=true;par.add(o);return o}
+// ---------- desk ----------
+const desk=mesh(new RoundedBoxGeometry(6,0.3,5,3,0.06),clay('#c98f5c',{b:0.05}));desk.position.set(0,-0.15,-0.4);
+const wallM=mesh(new THREE.PlaneGeometry(14,8),clay('#f3dcc0',{b:0.02}),sc,false);wallM.position.set(0,3,-2.9);
+for(let i=-6;i<=6;i++){const st=mesh(new RoundedBoxGeometry(0.42,5,0.04,2,0.04),clay(i%2?'#efcfa8':'#f7e2c6',{b:0.03}),sc,false);st.position.set(i*0.45,2.5,-2.87)}
+// paper with live canvas texture
+const PW=1.5,PH=2.0,PCX=0,PCZ=0.2;const pc=document.createElement('canvas');pc.width=768;pc.height=1024;const P=pc.getContext('2d');
+const ptex=new THREE.CanvasTexture(pc);ptex.colorSpace=THREE.SRGBColorSpace;ptex.anisotropy=8;
+const paper=mesh(new THREE.PlaneGeometry(PW,PH),new THREE.MeshStandardMaterial({map:ptex,roughness:0.9,bumpMap:BUMP,bumpScale:0.008}),sc,false);paper.rotation.x=-Math.PI/2;paper.position.set(PCX,0.006,PCZ);
+const pw=(px,py)=>new THREE.Vector3(PCX+(px/768-0.5)*PW,0.01,PCZ+(py/1024-0.5)*PH);
+// ink pot
+const pot=new THREE.Group();pot.position.set(-0.62,0,-1.05);sc.add(pot);
+mesh(new THREE.CylinderGeometry(0.2,0.22,0.3,28),clay('#2f5fb3',{r:0.35,b:0.02}),pot).position.y=0.15;
+mesh(new THREE.CylinderGeometry(0.1,0.12,0.08,20),clay('#2f5fb3',{r:0.35}),pot).position.y=0.33;
+mesh(new THREE.CircleGeometry(0.09,20),clay('#0d2a66',{r:0.2}),pot,false).rotation.x=-Math.PI/2;pot.children[2].position.y=0.372;
+// newspaper for the twist
+const nc=document.createElement('canvas');nc.width=512;nc.height=680;const N=nc.getContext('2d');N.fillStyle='#ecebe4';N.fillRect(0,0,512,680);N.fillStyle='#222';N.font='bold 64px serif';N.textAlign='center';N.fillText('AKHBAAR',256,80);N.fillRect(20,100,472,6);
+const nr=mulberry32(55);for(let c=0;c<3;c++)for(let l=0;l<30;l++){N.fillStyle='#555';N.fillRect(24+c*160,130+l*18,120+nr()*20-10,8)}
+const ntex=new THREE.CanvasTexture(nc);ntex.colorSpace=THREE.SRGBColorSpace;
+const news=mesh(new THREE.PlaneGeometry(1.1,1.46),new THREE.MeshStandardMaterial({map:ntex,roughness:0.95}),sc,false);news.rotation.x=-Math.PI/2;
+// ---------- pen (origin at the tip) ----------
+const pen=new THREE.Group();sc.add(pen);const tilt=new THREE.Group();pen.add(tilt);
+const stick=new THREE.Group();tilt.add(stick);
+mesh(new THREE.CylinderGeometry(0.032,0.032,0.95,14),clay('#b5834f',{b:0.06}),stick).position.y=0.55;
+mesh(new THREE.ConeGeometry(0.032,0.08,14),clay('#b5834f'),stick).position.y=0.04;stick.children[1].rotation.x=Math.PI;
+const stickInk=mesh(new THREE.ConeGeometry(0.034,0.06,14),clay('#1d3f9a',{r:0.3}),stick,false);stickInk.rotation.x=Math.PI;stickInk.position.y=0.035;
+const body=new THREE.Group();tilt.add(body);
+const tubeM=clay('#e8f4ff',{r:0.15,op:0.45,b:0.005});tubeM.depthWrite=false;
+mesh(new THREE.CylinderGeometry(0.05,0.05,0.86,24,1,true),tubeM,body,false).position.y=0.55;
+const inkCore=mesh(new THREE.CylinderGeometry(0.02,0.02,1,12),clay('#2a56c6',{r:0.4,em:'#12308a',ei:0.2}),body,false);
+const tipM=clay('#d9b24a',{r:0.35,m:0.6,b:0.01});
+const tipCone=mesh(new THREE.CylinderGeometry(0.05,0.014,0.12,20),tipM,body);tipCone.position.y=0.06+0.012;
+const ball=mesh(new THREE.SphereGeometry(0.016,20,14),new THREE.MeshStandardMaterial({color:'#e9eef5',metalness:0.9,roughness:0.15}),body);ball.position.y=0.008;
+const ballMark=mesh(new THREE.SphereGeometry(0.0165,12,8,0,1.2),clay('#2a56c6',{r:0.3}),ball,false);
+const topCap=mesh(new THREE.CylinderGeometry(0.052,0.052,0.06,20),clay('#2a56c6',{r:0.5}),body);topCap.position.y=1.01;
+const hole=mesh(new THREE.CylinderGeometry(0.014,0.014,0.004,10),new THREE.MeshBasicMaterial({color:'#111'}),body,false);hole.position.y=1.042;
+const penCap=new THREE.Group();tilt.add(penCap);
+mesh(new THREE.CylinderGeometry(0.058,0.058,0.32,24),clay('#2a56c6',{r:0.45}),penCap).position.y=0.16;
+mesh(new RoundedBoxGeometry(0.03,0.26,0.03,2,0.012),clay('#2a56c6',{r:0.45}),penCap).position.set(0.07,0.15,0);
+// air arrows into the hole
+const airs=[];for(let i=0;i<3;i++){const a=mesh(new THREE.ConeGeometry(0.03,0.08,10),new THREE.MeshBasicMaterial({color:'#7fd3ff',transparent:true,opacity:0.9}),tilt,false);a.rotation.x=Math.PI;airs.push(a)}
+// drips and splat drop
+const drop=mesh(new THREE.SphereGeometry(0.09,20,14),clay('#1f47b8',{r:0.2,b:0.01}),sc);drop.scale.set(1,1.3,1);
+const drips=[];for(let i=0;i<4;i++)drips.push(mesh(new THREE.SphereGeometry(0.022,12,8),clay('#1f47b8',{r:0.2}),sc,false));
+// ---------- mouse ----------
+const ms=new THREE.Group();ms.position.set(0.55,0,-1.05);ms.rotation.y=-0.35;sc.add(ms);
+const grey=clay('#a9a2b0',{b:0.05}),pink=clay('#ff9fb0',{r:0.6}),blk=clay('#111',{r:0.3,b:0}),belly=clay('#eee6e0');
+const mB=mesh(new THREE.SphereGeometry(0.22,26,18),grey,ms);mB.scale.set(1,1.15,0.95);mB.position.y=0.25;
+mesh(new THREE.SphereGeometry(0.16,20,14),belly,ms).position.set(0,0.23,0.1);ms.children[1].scale.set(1,1.1,0.6);
+const mh=new THREE.Group();mh.position.set(0,0.58,0.02);ms.add(mh);
+mesh(new THREE.SphereGeometry(0.18,24,18),grey,mh);
+const ears=[];for(const s of[-1,1]){const e=new THREE.Group();e.position.set(s*0.15,0.14,-0.02);mh.add(e);const o=mesh(new THREE.SphereGeometry(0.11,18,12),grey,e);o.scale.set(1,1,0.3);const inn=mesh(new THREE.SphereGeometry(0.075,16,10),pink,e,false);inn.scale.set(1,1,0.3);inn.position.z=0.02;ears.push(e)}
+mesh(new THREE.SphereGeometry(0.035,12,8),pink,mh).position.set(0,-0.02,0.19);
+const eyes=[];for(const s of[-1,1]){const e=mesh(new THREE.SphereGeometry(0.032,12,8),blk,mh,false);e.position.set(s*0.07,0.04,0.15);eyes.push(e);mesh(new THREE.SphereGeometry(0.01,8,6),new THREE.MeshBasicMaterial({color:'#fff'}),mh,false).position.set(s*0.07+0.01,0.055,0.18)}
+const cheeks=[];for(const s of[-1,1]){const c=mesh(new THREE.SphereGeometry(0.03,10,8),pink,mh,false);c.position.set(s*0.12,-0.03,0.13);c.scale.set(1,0.6,0.4);cheeks.push(c)}
+const arms=[];for(const s of[-1,1]){const a=new THREE.Group();a.position.set(s*0.18,0.36,0.05);ms.add(a);const m_=mesh(new THREE.SphereGeometry(0.05,12,8),grey,a);m_.scale.set(0.7,1.8,0.7);m_.position.y=-0.07;arms.push(a)}
+for(const s of[-1,1]){const f=mesh(new THREE.SphereGeometry(0.06,12,8),pink,ms);f.scale.set(1,0.4,1.4);f.position.set(s*0.1,0.02,0.1)}
+const tailC=new THREE.CatmullRomCurve3([new THREE.Vector3(0,0.1,-0.18),new THREE.Vector3(0.12,0.04,-0.35),new THREE.Vector3(0.3,0.1,-0.35),new THREE.Vector3(0.35,0.3,-0.25)]);
+mesh(new THREE.TubeGeometry(tailC,20,0.018,8),pink,ms);
+// confetti-free 3D sparkle stars at the reveal are on the HUD
+// ---------- writing plan (paper pixels) ----------
+const ROW=[240,430,620,810];
+const hand=(x,row)=>ROW[row]+Math.sin(x*0.09)*9+Math.sin(x*0.27+row)*6-((x*0.6|0)%90<8?14:0)*0;
+// segments: t0,t1,row,x0,x1,inkW(u) function
+const SEG=[
+ {t0:T[1]+0.9,t1:T[1]+1.9,row:0,x0:90,x1:330,w:u=>u<0.45?9:9*cl(1-(u-0.45)/0.4)},
+ {t0:T[1]+3.0,t1:E[1]-0.1,row:0,x0:360,x1:560,w:u=>9},
+ {t0:T[2]+1.9,t1:E[2]-0.2,row:1,x0:90,x1:380,w:u=>0},
+ {t0:T[3]+0.25,t1:T[3]+1.35,row:1,x0:90,x1:92,w:u=>0},
+ {t0:T[3]+1.4,t1:E[3]-0.1,row:1,x0:92,x1:690,w:u=>8},
+ {t0:T[4]+0.1,t1:T[4]+1.0,row:2,x0:90,x1:300,w:u=>u<0.45?8:0},
+ {t0:T[4]+2.2,t1:E[4]-0.1,row:2,x0:300,x1:690,w:u=>8},
+ {t0:E[4]-0.1+0.001,t1:E[4]+0.9,row:3,x0:90,x1:300,w:u=>8}];
+const LEAK={x:570,y:ROW[0]};
+function penPx(t){ // returns [px,py,down]
+ let last=null;for(const s of SEG){if(t<s.t0){if(!last)return null;const gap=s.t0-last.t1,u=cl((t-last.t1)/Math.max(0.01,gap));const a=[last.x1,hand(last.x1,last.row)],b=[s.x0,hand(s.x0,s.row)];return [lerp(a[0],b[0],ease(u)),lerp(a[1],b[1],ease(u)),Math.sin(u*Math.PI)*0.25]}
+  if(t<=s.t1){const u=(t-s.t0)/(s.t1-s.t0);const x=lerp(s.x0,s.x1,u);return [x,hand(x,s.row),0]}last=s}
+ return [last.x1,hand(last.x1,last.row),0]}
+function drawPaper(t){
+ P.fillStyle='#fbf8f0';P.fillRect(0,0,768,1024);P.strokeStyle='#bcd3ec';P.lineWidth=3;for(let y=150;y<1000;y+=95){P.beginPath();P.moveTo(0,y+30);P.lineTo(768,y+30);P.stroke()}
+ P.strokeStyle='#f2a0a0';P.beginPath();P.moveTo(70,0);P.lineTo(70,1024);P.stroke();
+ // splat at frame 0
+ const su=cl((t-0.22)/0.25);if(su>0){const r=mulberry32(9);P.fillStyle='#1f47b8';P.beginPath();const cx=420,cy=900,R0=85*back(su);for(let i=0;i<=24;i++){const a=i/24*6.283,rr=R0*(0.75+0.35*r());i?P.lineTo(cx+Math.cos(a)*rr,cy+Math.sin(a)*rr*0.8):P.moveTo(cx+Math.cos(a)*rr,cy+Math.sin(a)*rr*0.8)}P.closePath();P.fill();
+  for(let i=0;i<12;i++){const a=r()*6.283,d=R0*(1.1+r()*0.8);P.beginPath();P.arc(cx+Math.cos(a)*d,cy+Math.sin(a)*d*0.8,4+r()*9,0,7);P.fill()}}
+ // leak puddle
+ const lu=cl((t-T[2]-0.15)/1.4);if(t>T[2]+0.15){P.fillStyle='#1f47b8';P.beginPath();P.ellipse(LEAK.x+8,LEAK.y+10,8+60*lu,6+42*lu,0.2,0,7);P.fill()}
+ // strokes
+ P.lineCap='round';P.strokeStyle='#1f47b8';
+ for(const s of SEG){if(t<s.t0)continue;const u1=cl((t-s.t0)/(s.t1-s.t0));const n=Math.max(2,Math.ceil(80*u1));for(let i=0;i<n;i++){const ua=i/n*u1,ub=(i+1)/n*u1;const w=s.w((ua+ub)/2);if(w<0.5)continue;P.lineWidth=w;const xa=lerp(s.x0,s.x1,ua),xb=lerp(s.x0,s.x1,ub);P.beginPath();P.moveTo(xa,hand(xa,s.row));P.lineTo(xb,hand(xb,s.row));P.stroke()}}
+ ptex.needsUpdate=true}
+function wordsAt(t){let L=0;for(const s of SEG){if(t<s.t0)continue;const u1=cl((t-s.t0)/(s.t1-s.t0));for(let i=0;i<20;i++){const u=(i+0.5)/20;if(u<u1&&s.w(u)>0.5)L+=(s.x1-s.x0)/20}}return Math.floor(L/90)}
+// ---------- HUD ----------
+const hc=document.getElementById('hud'),X=hc.getContext('2d');
+function txt(s,x,y,size,col='#fff',rot=0,sk=1,stroke=16,al='center'){X.save();X.translate(x,y);X.rotate(rot);X.scale(sk,sk);X.font=size+'px AB';X.textAlign=al;X.textBaseline='middle';const mw=X.measureText(s).width;if(mw>980){const f=980/mw;X.scale(f,f)}X.lineJoin='round';X.lineWidth=stroke;X.strokeStyle='#2b2420';X.strokeText(s,0,0);X.fillStyle=col;X.fillText(s,0,0);X.restore()}
+function capt(s,y,t0,t,size=96,col='#fff'){const u=t-t0;if(u<0)return;X.save();X.globalAlpha=cl(u/0.1);txt(s,540,y+Math.sin(t*3+y)*4,size,col,Math.sin(t*2+y)*0.012,back(u/0.32));X.restore()}
+function rr(x,y,w,h,r,f,s=6){X.beginPath();X.roundRect(x,y,w,h,r);X.fillStyle=f;X.fill();X.lineWidth=s;X.strokeStyle='#2b2420';X.stroke()}
+function chip(x,y,label,val,col){X.save();X.translate(x,y);rr(-170,-58,340,116,26,'#fffdf5');X.font='30px AB';X.fillStyle='#2b2420';X.textAlign='center';X.textBaseline='middle';X.fillText(label,0,-26);txt(val,0,20,50,col,0,1,8);X.restore()}
+function mood(x,y,v){X.save();X.translate(x,y);rr(-185,-46,370,92,24,'#fffdf5');X.font='25px AB';X.fillStyle='#2b2420';X.textAlign='left';X.textBaseline='middle';X.fillText('CHUHA MOOD',-172,0);
+ X.beginPath();X.roundRect(36,-18,66,36,10);X.fillStyle='#fff';X.fill();X.stroke();X.beginPath();X.roundRect(38,-16,62*v/100,32,8);X.fillStyle=v<30?'#e0574a':v<70?'#ffb43c':'#4cb848';X.fill();
+ txt(Math.round(v)+'%',110,2,30,'#fff',0,1,6,'left');X.restore()}
+function confetti(t,t0){const u=t-t0;if(u<0)return;for(let i=0;i<70;i++){const r=mulberry32(i*7+1);const x=r()*W,y=-40+((u*(260+r()*200))+r()*500+300)%1800;X.save();X.translate(x,y);X.rotate(u*5+i);X.fillStyle=['#ffd23f','#ff6b4a','#4cb848','#3a9bd5','#ff8c1a'][i%5];X.fillRect(-11,-5,22,10);X.restore()}}
+function kf(K,t){for(let i=0;i<K.length-1;i++){const a=K[i],b=K[i+1];if(t<=b[0])return lerp(a[1],b[1],ease((t-a[0])/Math.max(1e-3,b[0]-a[0])))}return K[K.length-1][1]}
+const MOODK=[[0,45],[0.5,20],[T[1]+0.8,55],[T[1]+1.9,25],[T[1]+3.0,65],[T[2]+0.2,65],[T[2]+1.0,18],[T[2]+1.7,45],[T[2]+2.6,12],[T[3]+1.5,80],[T[4]+0.2,80],[T[4]+0.9,30],[T[4]+2.3,92],[T[6]+0.5,100],[99,100]];
+// camera: [t, px,py,pz, lx,ly,lz]
+const V0=[0.05,3.3,2.55,0.02,0.05,-0.15];
+function tipW(t){const p=penPx(t);return p?pw(p[0],p[1]):pw(300,300)}
+const CK=[[0,...V0],[T[3]-0.05,...V0],[T[3]+0.5,'Z'],[T[3]+1.25,'Z'],[T[3]+1.9,...V0],[T[4]+1.2,...V0],[T[4]+1.6,'H'],[T[4]+2.1,'H'],[T[4]+2.6,...V0],[T[5]+0.3,...V0],[T[5]+1.0,-0.2,2.9,2.7,-0.15,0,-0.1],[T[6],-0.2,2.9,2.7,-0.15,0,-0.1],[T[6]+0.7,0.0,1.6,2.6,0,0.55,0],[DUR-0.5,0.0,1.6,2.6,0,0.55,0],[DUR,...V0]];
+const tipZoom=()=>{const w=pw(90,hand(90,1));return [w.x+0.2,w.y+0.13,w.z+0.24,w.x-0.02,w.y+0.05,w.z]};
+let HOLEW=new THREE.Vector3();
+const holeZoom=()=>[HOLEW.x+0.3,HOLEW.y+0.25,HOLEW.z+0.45,HOLEW.x,HOLEW.y-0.02,HOLEW.z];
+function res(k){return k[1]==='Z'?[k[0],...tipZoom()]:k[1]==='H'?[k[0],...holeZoom()]:k}
+function camAt(t){for(let i=0;i<CK.length-1;i++){const a=res(CK[i]),b=res(CK[i+1]);if(t<=b[0]){const u=ease((t-a[0])/Math.max(1e-3,b[0]-a[0]));return a.map((v,j)=>lerp(v,b[j],u))}}return res(CK[CK.length-1])}
+function draw(t){
+ drawPaper(t);
+ // pen state
+ const p=penPx(t);const isStick=t<T[1]+2.5;const reveal=t>=T[6];
+ stick.visible=isStick;body.visible=!isStick;
+ // tube slides down over the stick
+ const sl=cl((t-T[1]+-2.1)/0.45);body.position.y=isStick?0:(1-ease(cl((t-T[1]-2.5)/0.4)))*0.9;
+ if(t>T[1]+2.1&&isStick){body.visible=true;body.position.y=(1-ease(sl))*1.0+0.02}
+ // ink core: normal blue, then thick (darker) at T2+1.6
+ const thick=t>T[2]+1.6&&t<T[3]+1.0;inkCore.material.color.set(thick?'#142b6e':'#2a56c6');inkCore.scale.y=0.78;inkCore.position.y=0.55;
+ const hasBall=t>T[3]+0.4;ball.visible=hasBall;ball.scale.setScalar(back(cl((t-T[3]-0.4)/0.4)));
+ const rolling=p&&p[2]===0&&SEG.some(s=>t>s.t0&&t<s.t1&&s.w(0.2)>0)||(t>T[3]+0.6&&t<T[3]+1.4);ball.rotation.x=rolling?t*14:0;ball.rotation.z=t*3*(rolling?1:0);
+ hole.visible=t>T[4]+1.6;topCap.visible=!isStick;
+ let tp;
+ if(reveal){const u=ease(cl((t-T[6])/0.7));pen.position.set(lerp(tipW(T[6]).x,0,u),lerp(0.01,0.2,u),lerp(tipW(T[6]).z,0.1,u));tilt.rotation.set(0,0,lerp(0.35,0.0,u));pen.rotation.y=u*t*1.6;}
+ else if(t<T[1]+0.9){ // stick comes in and dips into the ink pot
+  const u=ease(cl((t-T[1]+0.1)/0.8));const dip=Math.max(0,Math.sin(cl((t-T[1]-0.1)/0.6)*Math.PI))*0.18;
+  const A=new THREE.Vector3(-0.2,1.4,-0.2),B=new THREE.Vector3(pot.position.x,0.55-dip,pot.position.z);tp=A.lerp(B,u);pen.position.copy(tp);tilt.rotation.set(-0.15,0,0.3);pen.rotation.y=0}
+ else{const w=pw(p[0],p[1]);let lift=p[2];if(t<T[1]+0.9+0.001)lift=0.5;
+  // from pot to paper
+  const k=cl((t-T[1]-0.6)/0.3);const from=new THREE.Vector3(pot.position.x,0.55,pot.position.z);
+  const j=(t>T[2]+1.9&&t<E[2]-0.2)?Math.sin(t*60)*0.004:0; // clogged scratch jitter
+  pen.position.set(w.x+j,w.y+lift,w.z);if(t<T[1]+0.9)pen.position.lerpVectors(from,pen.position,k);
+  if(t>T[5]-0.2){const up=ease(cl((t-T[5]+0.2)/0.6));pen.position.y+=up*0.5}
+  tilt.rotation.set(-0.15,0,0.35+Math.sin(t*9)*0.02*(p[2]===0?1:0));pen.rotation.y=0}
+ stickInk.visible=isStick&&t>T[1]+0.6&&t<T[1]+1.7;
+ penCap.visible=reveal&&t>T[6]+0.5;penCap.position.y=0.78+(1-back(cl((t-T[6]-0.5)/0.45)))*1.0;
+ pen.updateMatrixWorld();HOLEW=hole.getWorldPosition(new THREE.Vector3());
+ // air arrows going into the hole
+ const airOn=t>T[4]+1.7&&t<T[4]+2.8;airs.forEach((a,i)=>{a.visible=airOn;const u=(t*1.6+i/3)%1;a.position.set(0,1.32-u*0.25,0);a.material.opacity=Math.sin(u*Math.PI)})
+ // splat drop at frame 0 (already falling), leak drips in step 2
+ const w0=pw(420,900);const df=cl((t+0.35)/0.57);drop.visible=t<0.24;drop.position.set(w0.x,1.6*(1-df*df)+0.05,w0.z);
+ const leakOn=t>T[2]+0.05&&t<T[2]+1.6;drips.forEach((d,i)=>{d.visible=leakOn;const u=(t*2.2+i/4)%1;const tw=pw(LEAK.x,LEAK.y);d.position.set(tw.x,0.01+(1-u)*0.03,tw.z);d.scale.setScalar(0.6+u*0.6)});
+ // newspaper slides in for the twist
+ const nu=ease(cl((t-T[5]-2.0)/0.6))*(1-ease(cl((t-T[6]+0.2)/0.4)));news.visible=nu>0.01;news.position.set(lerp(-2.4,-0.35,nu),0.02,0.05);news.rotation.z=0.12;
+ // mouse
+ const mv=kf(MOODK,t);const sad=mv<35,happy=mv>=70;
+ ms.position.y=happy?Math.abs(Math.sin(t*6))*0.07:0;ms.rotation.z=Math.sin(t*(happy?6:2))*0.05;
+ mh.rotation.z=Math.sin(t*1.8)*0.07+(sad?0.15:0);mh.rotation.x=sad?0.25:-0.05;
+ ears.forEach((e,i)=>{e.rotation.z=(i?-1:1)*(sad?0.5:0.05+0.08*Math.sin(t*4))});
+ arms.forEach((a,i)=>{const s=i?1:-1;a.rotation.z=s*(happy?2.4+0.4*Math.sin(t*9):sad?(t<1.2?2.8:0.1):0.35+0.1*Math.sin(t*3));});
+ eyes.forEach(e=>e.scale.set(1,sad?0.45:1,1));cheeks.forEach(c=>c.visible=happy);
+ const c=camAt(t);cam.position.set(c[1]+Math.sin(t*0.6)*0.02,c[2]+Math.sin(t*0.9)*0.01,c[3]);cam.lookAt(c[4],c[5],c[6]);
+ rd.render(sc,cam);
+ // ---------- HUD ----------
+ X.clearRect(0,0,W,H);
+ if(t<T[1]){txt('ARRE! PHIR',540,240,120,'#fff',-0.015);txt('DAAG LAG GAYA?!',540,370,104,'#7fb0ff',0.012);if(t>T[0]+1.2)capt('CHALO INVENT KARTE HAIN!',500,T[0]+1.2,t,76,'#ffd23f')}
+ else if(t<T[2]){capt('DANDI INK MEIN DUBAO',250,T[1],t,80,'#fff');if(t>T[1]+1.5)capt('2 SHABD... INK KHATAM!',380,T[1]+1.5,t,82,'#ff6b4a');if(t>T[1]+2.6)capt('ANDAR INK TANK!',510,T[1]+2.6,t,100,'#ffd23f')}
+ else if(t<T[3]){capt('INK BAH GAYI!',250,T[2],t,110,'#ff6b4a');if(t>T[2]+1.5)capt('GAADHI INK!',380,T[2]+1.5,t,100,'#9fc0ff');if(t>T[2]+2.3)capt('AB NIKALTI HI NAHI!',510,T[2]+2.3,t,86,'#ff6b4a')}
+ else if(t<T[4]){capt('TIP PE CHHOTI GOLI!',250,T[3],t,92,'#ffd23f');if(t>T[3]+0.6)capt('GOLI ~0.5-0.7 mm',370,T[3]+0.6,t,62,'#fff');if(t>T[3]+1.6)capt('GHOOMTI HAI, INK ROLL!',500,T[3]+1.6,t,84,'#9fe0a0')}
+ else if(t<T[5]){capt('INK PHIR RUKI!',250,T[4],t,110,'#ff6b4a');if(t>T[4]+0.9)capt('ANDAR HAWA NAHI JA RAHI',380,T[4]+0.9,t,72,'#fff');if(t>T[4]+1.6)capt('UPAR CHHOTA CHHED!',510,T[4]+1.6,t,92,'#7fd3ff')}
+ else if(t<T[6]){capt('TWIST: 1888 WALA IDEA',250,T[5],t,84,'#fff');if(t>T[5]+1.2)capt('LEAK KARTA THA!',370,T[5]+1.2,t,96,'#ff6b4a');if(t>T[5]+2.6)capt('~50 SAAL BAAD: BIRO',500,T[5]+2.6,t,88,'#ffd23f');if(t>T[5]+3.8)capt('AKHBAAR KI INK SE IDEA!',620,T[5]+3.8,t,72,'#fff')}
+ else {const u=t-T[6];confetti(t,T[6]);txt('BADHAI HO!',540,240,130,'#fff',-0.03,back(u/0.35));txt('AAPNE BANAYA',540,375,92,'#fff',0.02,back((u-0.5)/0.35));txt('BALL PEN!',540,510,140,'#ffd23f',-0.02,back((u-0.9)/0.35)*(1+Math.sin(t*6)*0.03))}
+ if(t<T[6]){chip(210,1560,'SHABD LIKHE',String(wordsAt(t)),'#3a7bd5');mood(810,1560,mv)}
+}
+window.seek=function(t){draw(t);if(t>DUR-0.5){const a=cl((t-(DUR-0.5))/0.45);const snap=document.createElement('canvas');snap.width=W;snap.height=H;const s=snap.getContext('2d');s.drawImage(document.getElementById('c3'),0,0);s.drawImage(hc,0,0);draw(0);const s0=document.createElement('canvas');s0.width=W;s0.height=H;const z=s0.getContext('2d');z.drawImage(document.getElementById('c3'),0,0);z.drawImage(hc,0,0);X.clearRect(0,0,W,H);X.globalAlpha=1;X.drawImage(snap,0,0);X.globalAlpha=a;X.drawImage(s0,0,0);X.globalAlpha=1}};
+window.ready=Promise.all([document.fonts.load('100px AB')]);
+</script></body></html>
