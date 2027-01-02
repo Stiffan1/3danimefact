@@ -1,0 +1,246 @@
+<!doctype html><html><head><meta charset="utf-8"><link rel="icon" href="data:,">
+<style>@font-face{font-family:AB;src:url(ab.ttf)}html,body{margin:0;background:#000;overflow:hidden}#c3,#hud{position:absolute;left:0;top:0;width:1080px;height:1920px}</style>
+<script type="importmap">{"imports":{"three":"./node_modules/three/build/three.module.js","three/addons/":"./node_modules/three/examples/jsm/"}}</script>
+</head><body><canvas id="c3" width="1080" height="1920"></canvas><canvas id="hud" width="1080" height="1920"></canvas>
+<script type="module">
+// PHOTOREAL POV giant swing at the Burj Khalifa. Pure function of t: window.seek(t). No clocks, seeded random.
+import * as THREE from 'three';
+import {Sky} from 'three/addons/objects/Sky.js';
+import {EffectComposer} from 'three/addons/postprocessing/EffectComposer.js';
+import {RenderPass} from 'three/addons/postprocessing/RenderPass.js';
+import {UnrealBloomPass} from 'three/addons/postprocessing/UnrealBloomPass.js';
+import {OutputPass} from 'three/addons/postprocessing/OutputPass.js';
+const W=1080,H=1920,Q=new URLSearchParams(location.search);
+const SUB=+(Q.get('sub')||3);           // motion-blur subframes
+function mulberry32(a){return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+const R=mulberry32(7311);
+const cl=(x,a=0,b=1)=>Math.max(a,Math.min(b,x)),ease=x=>{x=cl(x);return x<.5?4*x*x*x:1-Math.pow(-2*x+2,3)/2},
+ back=x=>{x=cl(x);const c1=1.70158,c3=c1+1;return 1+c3*Math.pow(x-1,3)+c1*Math.pow(x-1,2)},lerp=(a,b,u)=>a+(b-a)*u;
+const DUR=window.DURATION=28.5;
+// ---------- swing physics (what-if ride next to the Burj Khalifa; pivot 470 m, arm 420 m -> top of the loop about 890 m) ----------
+const PY=470,L=420,PZ=680,G=9.81,DEG=Math.PI/180,P=5.5,OM=2*Math.PI/P,PH=0.5,TB=18.75,TL=24.25;
+const BX=-60,BZ=0,BURJ=828,DECK=555;
+function amp(t){return lerp(62,150,ease(cl(t/TB)))}
+function theta(t){if(t<TB)return amp(t)*DEG*Math.cos(OM*(t+PH));if(t<TL)return(-150+360*ease((t-TB)/(TL-TB)))*DEG;const u=t-TL;return(-150*Math.cos(OM*u)*Math.exp(-0.33*u))*DEG}
+function hmaxAt(t){if(t<TB)return PY-L*Math.cos(amp(t)*DEG);if(t<TL)return PY+L+12;const u=t-TL;return PY-L*Math.cos(150*Math.exp(-0.33*u)*DEG)}
+function height(t){return PY-L*Math.cos(theta(t))}
+function speed(t){return Math.sqrt(Math.max(0,2*G*(hmaxAt(t)-height(t))))*3.6}
+// ---------- renderer ----------
+const rd=new THREE.WebGLRenderer({canvas:document.getElementById('c3'),antialias:false,preserveDrawingBuffer:true,logarithmicDepthBuffer:true});
+rd.setPixelRatio(1);rd.setSize(W,H,false);rd.shadowMap.enabled=true;rd.shadowMap.type=THREE.PCFSoftShadowMap;
+rd.toneMapping=THREE.ACESFilmicToneMapping;rd.toneMappingExposure=0.62;rd.outputColorSpace=THREE.SRGBColorSpace;
+const sc=new THREE.Scene();
+const HAZE=new THREE.Color('#d6cbb8');sc.fog=new THREE.FogExp2(HAZE,0.00042);
+const cam=new THREE.PerspectiveCamera(68,W/H,0.05,16000);sc.add(cam);
+// sun: low golden-hour desert sun behind the rider, lighting the Burj facade
+const SUN=new THREE.Vector3(-0.42,0.28,0.86).normalize();
+const sky=new Sky();sky.scale.setScalar(12000);const su=sky.material.uniforms;
+su.turbidity.value=9;su.rayleigh.value=1.4;su.mieCoefficient.value=0.007;su.mieDirectionalG.value=0.82;su.sunPosition.value.copy(SUN);sc.add(sky);
+{const pm=new THREE.PMREMGenerator(rd);const es=new THREE.Scene();const s2=new Sky();s2.scale.setScalar(1000);Object.keys(su).forEach(k=>{s2.material.uniforms[k].value=su[k].value});es.add(s2);
+ sc.environment=pm.fromScene(es,0.02).texture;sc.environmentIntensity=0.6}
+const sunL=new THREE.DirectionalLight('#ffd9a8',5.2);sunL.target.position.set(0,0,380);sc.add(sunL.target);sunL.position.copy(SUN).multiplyScalar(2200).add(sunL.target.position);sunL.castShadow=true;sunL.shadow.mapSize.set(4096,4096);
+Object.assign(sunL.shadow.camera,{left:-1100,right:1100,top:1100,bottom:-1100,near:100,far:4600});sunL.shadow.bias=-0.0006;sunL.shadow.normalBias=0.6;sunL.shadow.radius=2;sc.add(sunL);
+sc.add(new THREE.HemisphereLight('#bcd3ee','#8a7a5e',0.55));
+function cvs(w,h){const c=document.createElement('canvas');c.width=w;c.height=h;return[c,c.getContext('2d')]}
+function tex(c,rep=[1,1],srgb=true){const t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(rep[0],rep[1]);t.anisotropy=8;if(srgb)t.colorSpace=THREE.SRGBColorSpace;return t}
+function speckle(x,w,h,n,cols,smin,smax,amin,amax,r){for(let i=0;i<n;i++){x.fillStyle=cols[(r()*cols.length)|0];x.globalAlpha=amin+r()*(amax-amin);const s=smin+r()*(smax-smin);x.fillRect(r()*w,r()*h,s,s*(0.5+r()))}x.globalAlpha=1}
+function veins(x,w,h,n,r,col='rgba(120,112,100,0.10)'){x.strokeStyle=col;for(let i=0;i<n;i++){x.lineWidth=0.5+r()*1.4;x.beginPath();let px=r()*w,py=r()*h;x.moveTo(px,py);for(let k=0;k<6;k++){px+=(r()-0.5)*w*0.25;py+=(r()-0.3)*h*0.12;x.lineTo(px,py)}x.stroke()}}
+// ---------- Dubai textures ----------
+const TEX={};
+// desert sand
+{const[c,x]=cvs(512,512);const r=mulberry32(22);x.fillStyle='#c9ad84';x.fillRect(0,0,512,512);speckle(x,512,512,20000,['#bb9d74','#d6bd95','#b0936a','#dcc7a2'],1,4,0.3,0.7,r);TEX.sand=tex(c,[500,500])}
+// paved plazas
+{const[c,x]=cvs(256,256);const r=mulberry32(24);x.fillStyle='#d8d0c2';x.fillRect(0,0,256,256);speckle(x,256,256,5000,['#cfc6b6','#e4ddd0','#c2b9a8'],1,3,0.3,0.6,r);x.strokeStyle='rgba(90,80,70,0.25)';for(let i=0;i<256;i+=32){x.beginPath();x.moveTo(i,0);x.lineTo(i,256);x.moveTo(0,i);x.lineTo(256,i);x.stroke()}TEX.pave=tex(c,[60,60])}
+// asphalt
+{const[c,x]=cvs(256,64);const r=mulberry32(25);x.fillStyle='#3f3d3b';x.fillRect(0,0,256,64);speckle(x,256,64,3000,['#4a4846','#34322f','#555250'],1,2,0.3,0.7,r);x.fillStyle='#e8e2d0';for(let i=0;i<256;i+=32)x.fillRect(i,30,16,3);TEX.road=tex(c,[1,1])}
+// curtain wall: silver-blue glass, stainless vertical fins, floor bands (canvas = 8 m x 16 m)
+function glassCanvas(seed,base='#7f8f9e'){const[c,x]=cvs(256,512);const r=mulberry32(seed);
+ for(let f=0;f<4;f++){const y=f*128;const g=x.createLinearGradient(0,y,0,y+128);g.addColorStop(0,base);g.addColorStop(1,'#5d6c7a');x.fillStyle=g;x.fillRect(0,y,256,128);
+  for(let p=0;p<6;p++){x.fillStyle=`rgba(${200+r()*40|0},${210+r()*30|0},230,${0.05+r()*0.12})`;x.fillRect(p*42.7,y+8,42.7,110)}
+  x.fillStyle='#c9ced3';x.fillRect(0,y+118,256,10)}
+ x.fillStyle='#dfe3e6';for(let p=0;p<=6;p++)x.fillRect(p*42.7-2,0,4,512);return c}
+TEX.burjGlass=glassCanvas(31);
+function towerCanvas(seed,base){const[c,x]=cvs(128,256);const r=mulberry32(seed);x.fillStyle=base;x.fillRect(0,0,128,256);
+ for(let y=0;y<256;y+=16){x.fillStyle='rgba(30,40,50,0.35)';x.fillRect(0,y+12,128,4);for(let xx=0;xx<128;xx+=16){x.fillStyle=`rgba(${180+r()*60|0},${190+r()*50|0},${200+r()*40|0},${0.08+r()*0.2})`;x.fillRect(xx+1,y+1,14,11)}}return c}
+// city: beige low-rise with windows
+{const[c,x]=cvs(256,256);const r=mulberry32(23);x.fillStyle='#e2d6c0';x.fillRect(0,0,256,256);speckle(x,256,256,5000,['#d8cbb2','#ece3d2','#cbbd9f'],1,3,0.3,0.7,r);
+ for(let y=10;y<256;y+=42)for(let xx=10;xx<256;xx+=36){x.fillStyle=r()<0.15?'#6b7b88':'#3c4046';x.fillRect(xx,y,20,24);x.fillStyle='rgba(255,255,255,0.15)';x.fillRect(xx,y,20,3)}TEX.city=tex(c,[1,1])}
+// denim
+{const[c,x]=cvs(256,256);const r=mulberry32(31);x.fillStyle='#2e3f63';x.fillRect(0,0,256,256);x.strokeStyle='rgba(180,195,220,0.16)';x.lineWidth=1;for(let i=-256;i<512;i+=3){x.beginPath();x.moveTo(i,0);x.lineTo(i+256,256);x.stroke()}
+ speckle(x,256,256,4000,['#22304d','#3d5280','#1c2840'],1,2,0.3,0.7,r);TEX.denim=tex(c,[3,6])}
+// palm leaves
+{const[c,x]=cvs(256,256);const r=mulberry32(41);x.fillStyle='#4a6a2a';x.fillRect(0,0,256,256);speckle(x,256,256,9000,['#3a5420','#5b7d34','#6e8f3c','#2f4418','#7b9a44'],2,6,0.4,0.9,r);TEX.leaf=tex(c,[2,2])}
+function cloudTex(seed){const[c,x]=cvs(512,256);const r=mulberry32(seed);for(let i=0;i<160;i++){const cx=60+r()*392,cy=120+(r()-0.5)*80*(1-Math.abs(cx-256)/256),rr=12+r()*38;
+ const g=x.createRadialGradient(cx,cy,0,cx,cy,rr);const b=225+r()*30|0;g.addColorStop(0,`rgba(${b},${b-6},${b-14},0.22)`);g.addColorStop(1,'rgba(255,255,255,0)');x.fillStyle=g;x.beginPath();x.arc(cx,cy,rr,0,7);x.fill()}return tex(c)}
+// ---------- materials ----------
+const M={
+ sand:new THREE.MeshStandardMaterial({map:TEX.sand,roughness:1}),
+ pave:new THREE.MeshStandardMaterial({map:TEX.pave,roughness:0.9}),
+ road:new THREE.MeshStandardMaterial({color:'#ffffff',map:TEX.road,roughness:0.85}),
+ grass:new THREE.MeshStandardMaterial({color:'#5d8a34',roughness:1}),
+ water:new THREE.MeshPhysicalMaterial({color:'#1f4552',roughness:0.05,metalness:0,ior:1.33,reflectivity:0.6,envMapIntensity:1.6}),
+ sea:new THREE.MeshPhysicalMaterial({color:'#2d5866',roughness:0.12,envMapIntensity:1.2}),
+ leaf:new THREE.MeshStandardMaterial({color:'#ffffff',map:TEX.leaf,roughness:0.95}),
+ trunk:new THREE.MeshStandardMaterial({color:'#7a6246',roughness:1}),
+ steel:new THREE.MeshStandardMaterial({color:'#b23a2a',metalness:0.55,roughness:0.42}),
+ chrome:new THREE.MeshStandardMaterial({color:'#c8ccd2',metalness:1,roughness:0.22}),
+ spire:new THREE.MeshStandardMaterial({color:'#d7dbe0',metalness:1,roughness:0.26}),
+ concrete:new THREE.MeshStandardMaterial({color:'#d9d4ca',roughness:0.9}),
+ city:new THREE.MeshStandardMaterial({color:'#ffffff',map:TEX.city,roughness:0.95}),
+ mall:new THREE.MeshStandardMaterial({color:'#e6dccb',roughness:0.85}),
+};
+function mesh(g,m,par=sc,cast=true,recv=true){const o=new THREE.Mesh(g,m);o.castShadow=cast;o.receiveShadow=recv;par.add(o);return o}
+function glassMat(canvas,ru,rv,col='#ffffff'){const t=tex(canvas,[ru,rv]);return new THREE.MeshPhysicalMaterial({color:col,map:t,bumpMap:t,bumpScale:0.4,metalness:0.72,roughness:0.2,clearcoat:0.3,clearcoatRoughness:0.3,envMapIntensity:1.25})}
+// ---------- ground: desert, downtown plazas, roads, Burj Lake, the Gulf far away ----------
+const ground=mesh(new THREE.PlaneGeometry(30000,30000),M.sand,sc,false);ground.rotation.x=-Math.PI/2;
+const plaza=mesh(new THREE.PlaneGeometry(1500,1500),M.pave,sc,false);plaza.rotation.x=-Math.PI/2;plaza.position.set(0,0.15,200);
+const sea=mesh(new THREE.PlaneGeometry(30000,12000),M.sea,sc,false);sea.rotation.x=-Math.PI/2;sea.position.set(0,0.3,-9600);
+// Burj Lake (in front of the tower, right side) with a stone rim
+{const sh=new THREE.Shape();sh.moveTo(30,-60);sh.bezierCurveTo(200,-140,430,-40,460,90);sh.bezierCurveTo(480,200,300,250,160,230);sh.bezierCurveTo(60,215,40,120,80,60);sh.bezierCurveTo(100,20,20,10,30,-60);
+ const lk=mesh(new THREE.ShapeGeometry(sh,40),M.water,sc,false);lk.rotation.x=-Math.PI/2;lk.position.y=0.5;lk.scale.set(1,-1,1);
+ const rim=mesh(new THREE.ShapeGeometry(sh,40),M.concrete,sc,false);rim.rotation.x=-Math.PI/2;rim.position.y=0.35;rim.scale.set(1.04,-1.04,1)}
+// grass islands and the base park around the Burj
+{const ring=mesh(new THREE.CircleGeometry(150,48),M.grass,sc,false);ring.rotation.x=-Math.PI/2;ring.position.set(BX,0.25,BZ);}
+// roads: a ring boulevard + a grid, and a wide highway far left (Sheikh Zayed Road)
+{const rr=mesh(new THREE.RingGeometry(560,590,96),M.road,sc,false);rr.rotation.x=-Math.PI/2;rr.position.set(BX,0.4,BZ);
+ for(let i=-6;i<=6;i++){for(const dir of[0,1]){const g=new THREE.PlaneGeometry(dir?22:9000,dir?9000:22);const p=mesh(g,M.road,sc,false);p.rotation.x=-Math.PI/2;if(dir)p.position.set(i*420+180,0.38,0);else p.position.set(0,0.38,i*420+260)}}
+ const hw=mesh(new THREE.PlaneGeometry(70,12000),M.road,sc,false);hw.rotation.x=-Math.PI/2;hw.position.set(-1250,0.42,0)}
+// ---------- Burj Khalifa (about 828 m): Y-shaped plan, three wings stepping back in a spiral, central core, steel spire ----------
+const burj=new THREE.Group();burj.position.set(BX,0,BZ);burj.rotation.y=0.35;sc.add(burj);
+{const SH=21.2;
+ for(let i=0;i<3;i++){const a=i*2*Math.PI/3;const wg=new THREE.Group();wg.rotation.y=a;burj.add(wg);let y0=0;
+  for(let j=0;j<9;j++){const y1=(j*3+i+1)*SH;const len=64-j*(64-16)/9,w=31-j*1.6,h=y1-y0,bl=len-w/2;
+   const bm=glassMat(TEX.burjGlass,bl/8,h/16);const b=mesh(new THREE.BoxGeometry(bl,h,w),bm,wg);b.position.set(bl/2,y0+h/2,0);
+   const cm=glassMat(TEX.burjGlass,Math.PI*w/16,h/16);const cy=mesh(new THREE.CylinderGeometry(w/2,w/2,h,28,1,false,-Math.PI/2,Math.PI),cm,wg);cy.position.set(bl,y0+h/2,0);
+   // setback terrace slab
+   mesh(new THREE.BoxGeometry(bl+w*0.5,0.9,w+0.6),M.concrete,wg).position.set((bl+w*0.5)/2-0.3,y1+0.45,0);
+   y0=y1}}
+ // core: hexagonal, tapering, rising above the wings
+ const coreSegs=[[0,600,24,11],[600,655,11,8.5]];
+ for(const[a0,a1,r0,r1]of coreSegs){const h=a1-a0;const cm=glassMat(TEX.burjGlass,2*Math.PI*r0/16,h/16);const c=mesh(new THREE.CylinderGeometry(r1,r0,h,6),cm,burj);c.position.y=a0+h/2}
+ // spire to the tip at 828 m
+ mesh(new THREE.CylinderGeometry(4.2,8,60,12),M.spire,burj).position.y=655+30;
+ mesh(new THREE.CylinderGeometry(1.8,4.2,80,12),M.spire,burj).position.y=715+40;
+ mesh(new THREE.CylinderGeometry(0.35,1.8,33,10),M.spire,burj).position.y=795+16.5;
+ for(const y of[640,680,720,760])mesh(new THREE.CylinderGeometry(y<700?9:5,y<700?9:5,1.2,16),M.spire,burj).position.y=y;
+ // podium
+ mesh(new THREE.CylinderGeometry(95,100,8,6),M.mall,burj).position.y=4}
+// Dubai Mall: a big low block to the right of the lake
+{const m=mesh(new THREE.BoxGeometry(320,32,220),M.mall);m.position.set(330,16,-260);const r=mesh(new THREE.BoxGeometry(300,4,200),M.concrete);r.position.set(330,34,-260)}
+// ---------- downtown towers (instanced, glass; height classes keep the floors in scale) ----------
+const NO=(x,z,rad)=>{if(Math.abs(x)<170&&z>PZ-520&&z<PZ+520)return true;if(Math.hypot(x-BX,z-BZ)<rad)return true;if(x>0&&x<520&&z>-420&&z<320)return true;return false};
+{const r=mulberry32(77);const bg=new THREE.BoxGeometry(1,1,1);const classes=[[35,70],[70,130],[130,220],[220,340]];
+ const bases=['#7f93a3','#8a9aa6','#6f8799','#a5b2ba','#9aa8a0','#b7b3a6'];
+ classes.forEach(([h0,h1],ci)=>{const hm=(h0+h1)/2;const N=[700,380,160,60][ci];const mats=[0,1].map(k=>{const t=tex(towerCanvas(200+ci*7+k,bases[(ci*2+k)%bases.length]),[2,hm/16]);return new THREE.MeshPhysicalMaterial({map:t,metalness:0.55,roughness:0.28,envMapIntensity:1.1})});
+  mats.forEach((mt,k)=>{const im=new THREE.InstancedMesh(bg,mt,N/2);im.castShadow=im.receiveShadow=true;sc.add(im);const m4=new THREE.Matrix4(),q=new THREE.Quaternion();let n=0,guard=0;
+   while(n<N/2&&guard++<200000){let x,z;if(ci>=2&&r()<0.55){x=-1250+(r()<0.5?-1:1)*(70+r()*60);z=(r()-0.5)*5200}else{const a=r()*Math.PI*2,d=(ci>=2?250:200)+Math.pow(r(),0.8)*(ci>=2?1500:2600);x=BX+Math.cos(a)*d;z=BZ+Math.sin(a)*d}
+    if(NO(x,z,ci>=2?260:210))continue;const h=h0+r()*(h1-h0),w=18+r()*(ci>=2?22:26),d=18+r()*(ci>=2?22:26);
+    m4.compose(new THREE.Vector3(x,h/2,z),q.setFromAxisAngle(new THREE.Vector3(0,1,0),(r()-0.5)*0.6),new THREE.Vector3(w,h,d));im.setMatrixAt(n,m4);n++}im.count=n})})}
+// low beige city further out
+{const N=2400,bg=new THREE.BoxGeometry(1,1,1);const im=new THREE.InstancedMesh(bg,M.city,N);im.castShadow=true;im.receiveShadow=true;sc.add(im);
+ const m4=new THREE.Matrix4(),q=new THREE.Quaternion(),col=new THREE.Color(),r=mulberry32(78);const cols=['#eae0cc','#dccbad','#cfc0a4','#f0e9dc','#d9c2a2','#cfc9bc'];let n=0;
+ while(n<N){const a=r()*Math.PI*2,d=900+r()*4200;const x=BX+Math.cos(a)*d,z=BZ+Math.sin(a)*d;if(NO(x,z,0)||z<-5000)continue;const w=14+r()*24,dd=14+r()*24,h=6+r()*18;
+  m4.compose(new THREE.Vector3(x,h/2,z),q.setFromAxisAngle(new THREE.Vector3(0,1,0),(r()-0.5)*0.3),new THREE.Vector3(w,h,dd));im.setMatrixAt(n,m4);col.set(cols[(r()*cols.length)|0]);im.setColorAt(n,col);n++}}
+// palm trees along the boulevards and the lake (instanced trunks + crowns)
+{const r=mulberry32(61);const list=[];for(let i=0;i<520;i++){let x,z;if(i<220){const a=r()*Math.PI*2;x=BX+Math.cos(a)*(545+r()*8);z=BZ+Math.sin(a)*(545+r()*8)}else if(i<320){const a=r()*Math.PI*2;x=BX+Math.cos(a)*(140+r()*10);z=BZ+Math.sin(a)*(140+r()*10)}else{x=(r()-0.5)*1400;z=-300+r()*1500}
+  if(Math.abs(x)<30&&z>PZ-460&&z<PZ+460)continue;list.push([x,z,9+r()*5])}
+ const cg=new THREE.IcosahedronGeometry(1,2);const p=cg.attributes.position;for(let i=0;i<p.count;i++){const v=new THREE.Vector3().fromBufferAttribute(p,i);const n=1+0.25*Math.sin(Math.atan2(v.z,v.x)*7)*Math.max(0,1-Math.abs(v.y));v.multiplyScalar(n);p.setXYZ(i,v.x,v.y*0.45,v.z)}cg.computeVertexNormals();
+ const cr=new THREE.InstancedMesh(cg,M.leaf,list.length),tr=new THREE.InstancedMesh(new THREE.CylinderGeometry(0.3,0.45,1,6),M.trunk,list.length);cr.castShadow=tr.castShadow=true;sc.add(cr);sc.add(tr);
+ const m4=new THREE.Matrix4(),q=new THREE.Quaternion(),col=new THREE.Color();list.forEach(([x,z,h],i)=>{m4.compose(new THREE.Vector3(x,h,z),q,new THREE.Vector3(3.4,3.4,3.4));cr.setMatrixAt(i,m4);col.setHSL(0.22+r()*0.05,0.4,0.28+r()*0.08);cr.setColorAt(i,col);m4.compose(new THREE.Vector3(x,h/2,z),q,new THREE.Vector3(1,h,1));tr.setMatrixAt(i,m4)})}
+// ---------- distant clouds (soft billboards) ----------
+const clouds=[];{const r=mulberry32(88);const cts=[cloudTex(1),cloudTex(2),cloudTex(3)];for(let i=0;i<18;i++){const m=new THREE.MeshBasicMaterial({map:cts[i%3],transparent:true,depthWrite:false,fog:false,color:new THREE.Color('#ffeedd')});
+ const p=new THREE.Mesh(new THREE.PlaneGeometry(1,0.5),m);const a=r()*Math.PI*2,d=3200+r()*3000;p.position.set(Math.cos(a)*d,900+r()*1300,Math.sin(a)*d+300);p.scale.setScalar(1200+r()*1200);sc.add(p);clouds.push(p)}}
+// ---------- swing tower (what-if), in the plaza in front of the Burj ----------
+for(const x of[-130,130])for(const z of[PZ-170,PZ+170]){const leg=mesh(new THREE.CylinderGeometry(1.7,2.9,1,16),M.steel);const top=new THREE.Vector3(Math.sign(x)*9,PY,PZ),bot=new THREE.Vector3(x,0,z);leg.position.copy(top.clone().add(bot).multiplyScalar(0.5));leg.scale.y=top.distanceTo(bot);leg.lookAt(top);leg.rotateX(Math.PI/2);
+ mesh(new THREE.BoxGeometry(12,3,12),M.concrete).position.set(x,1.5,z)}
+{const ax=mesh(new THREE.CylinderGeometry(2.4,2.4,22,24),M.chrome);ax.position.set(0,PY,PZ);ax.rotation.z=Math.PI/2}
+const chains=[0,1].map(()=>mesh(new THREE.CylinderGeometry(0.09,0.09,1,8),M.chrome,sc,false,false));
+chains.forEach(c=>c.visible=false);
+// ---------- rider (camera space) ----------
+const rig=new THREE.Group();cam.add(rig);
+const jeans=new THREE.MeshStandardMaterial({map:TEX.denim,roughness:0.95,bumpMap:TEX.denim,bumpScale:0.6});
+const shoe=new THREE.MeshPhysicalMaterial({color:'#f2f2f0',roughness:0.65,sheen:0.6,sheenRoughness:0.6,sheenColor:new THREE.Color('#ffffff')});
+const sole=new THREE.MeshStandardMaterial({color:'#bdbdb8',roughness:0.9});const lace=new THREE.MeshStandardMaterial({color:'#e8e8e8',roughness:0.9});
+const skin=new THREE.MeshPhysicalMaterial({color:'#b77b55',roughness:0.55,sheen:0.4,sheenColor:new THREE.Color('#ffc9a8')});
+function seg(par,a,b,r,m){const d=b.clone().sub(a);const o=mesh(new THREE.CapsuleGeometry(r,d.length(),8,20),m,par,false,false);o.position.copy(a.clone().add(b).multiplyScalar(0.5));o.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),d.normalize());return o}
+const V=(x,y,z)=>new THREE.Vector3(x,y,z);
+function rbox(w,h,d,r){const g=new THREE.BoxGeometry(w,h,d,8,6,10);const p=g.attributes.position;for(let i=0;i<p.count;i++){const v=new THREE.Vector3().fromBufferAttribute(p,i);const s=new THREE.Vector3(Math.sign(v.x)*Math.max(0,Math.abs(v.x)-w/2+r),Math.sign(v.y)*Math.max(0,Math.abs(v.y)-h/2+r),Math.sign(v.z)*Math.max(0,Math.abs(v.z)-d/2+r));const n=v.clone().sub(s);if(n.length()>r)n.setLength(r);p.setXYZ(i,s.x+n.x,s.y+n.y,s.z+n.z)}g.computeVertexNormals();return g}
+const legs=[];for(const s of[-1,1]){const lg=new THREE.Group();rig.add(lg);lg.position.set(s*0.12,-0.32,-0.1);
+ seg(lg,V(0,0,0),V(0,-0.12,-0.85),0.07,jeans);seg(lg,V(0,-0.12,-0.85),V(0,-0.24,-1.45),0.056,jeans);
+ const sh=new THREE.Group();lg.add(sh);sh.position.set(0,-0.27,-1.58);sh.rotation.x=-0.35;
+ sh.scale.setScalar(1.35);mesh(rbox(0.13,0.1,0.3,0.045),shoe,sh,false,false).position.set(0,0,-0.04);mesh(rbox(0.142,0.032,0.32,0.014),sole,sh,false,false).position.set(0,-0.055,-0.04);
+ for(let k=0;k<4;k++){const l=mesh(new THREE.BoxGeometry(0.07,0.006,0.008),lace,sh,false,false);l.position.set(0,0.052-k*0.004,0.02-k*0.03)}
+ legs.push(lg)}
+const linkG=new THREE.TorusGeometry(0.035,0.009,6,12);
+for(const s of[-1,1]){const a=V(s*0.32,-0.16,-0.22),b=V(s*0.5,1.6,-0.5);const d=b.clone().sub(a);const n=Math.floor(d.length()/0.055);for(let i=0;i<n;i++){const l=mesh(linkG,M.chrome,rig,false,false);l.position.copy(a.clone().add(d.clone().multiplyScalar(i/n)));l.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),d.clone().normalize());l.rotateY(i%2?Math.PI/2:0);l.rotateX(Math.PI/2);l.scale.set(1,1.6,1)}}
+const seat=mesh(rbox(0.6,0.05,0.25,0.02),new THREE.MeshStandardMaterial({color:'#222',roughness:0.6}),rig,false,false);seat.position.set(0,-0.42,-0.12);
+const hands=[];for(const s of[-1,1]){const hg=new THREE.Group();rig.add(hg);hg.position.set(s*0.31,-0.15,-0.25);const p=mesh(new THREE.SphereGeometry(0.048,20,14),skin,hg,false,false);p.scale.set(1,1.25,0.8);
+ for(let k=0;k<4;k++){seg(hg,V(-s*0.03,0.03-k*0.022,-0.02),V(-s*0.055,0.03-k*0.022,0.02),0.012,skin)}seg(hg,V(0,0,0),V(s*0.05,-0.12,0.25),0.04,skin);hands.push(hg)}
+const sleeve=new THREE.MeshStandardMaterial({color:'#7a2f2f',roughness:0.95});for(const s of[-1,1])seg(rig,V(s*0.37,-0.27,0.0),V(s*0.5,-0.45,0.4),0.06,sleeve);
+rig.traverse(o=>{if(o.isMesh)o.frustumCulled=false});
+// ---------- post: bloom + accumulation (motion blur) + film look ----------
+const RT=()=>new THREE.WebGLRenderTarget(W,H,{type:THREE.HalfFloatType,samples:4});
+const comp=new EffectComposer(rd,RT());comp.renderToScreen=false;comp.addPass(new RenderPass(sc,cam));
+comp.addPass(new UnrealBloomPass(new THREE.Vector2(W/2,H/2),0.22,0.55,0.92));comp.addPass(new OutputPass());
+const acc=new THREE.WebGLRenderTarget(W,H,{type:THREE.HalfFloatType});
+const qs=new THREE.Scene(),qc=new THREE.OrthographicCamera(-1,1,1,-1,0,1),qg=new THREE.PlaneGeometry(2,2);
+const addM=new THREE.ShaderMaterial({uniforms:{t:{value:null},w:{value:1}},vertexShader:'varying vec2 v;void main(){v=uv;gl_Position=vec4(position.xy,0.,1.);}',
+ fragmentShader:'uniform sampler2D t;uniform float w;varying vec2 v;void main(){gl_FragColor=vec4(texture2D(t,v).rgb*w,w);}',blending:THREE.CustomBlending,blendSrc:THREE.OneFactor,blendDst:THREE.OneFactor,depthTest:false,depthWrite:false});
+const finM=new THREE.ShaderMaterial({uniforms:{t:{value:acc.texture},seed:{value:0},res:{value:new THREE.Vector2(W,H)},fade:{value:0}},vertexShader:'varying vec2 v;void main(){v=uv;gl_Position=vec4(position.xy,0.,1.);}',
+ fragmentShader:`uniform sampler2D t;uniform float seed;uniform vec2 res;varying vec2 v;
+ float h(vec2 p){return fract(sin(dot(p,vec2(12.9898,78.233))+seed)*43758.5453);}
+ void main(){vec2 d=v-0.5;float r=dot(d,d);vec2 o=d*0.0035*r*4.0;
+  vec3 c=vec3(texture2D(t,v+o).r,texture2D(t,v).g,texture2D(t,v-o).b);
+  c=mix(c,c*c*(3.0-2.0*c),0.18);                       // gentle S-curve
+  c*=1.0-0.42*smoothstep(0.12,0.62,r*1.6);             // lens vignette
+  float g=(h(v*res)+h(v*res+17.3))*0.5-0.5;c+=g*0.035;  // film grain
+  gl_FragColor=vec4(c,1.0);}`,depthTest:false,depthWrite:false});
+const quad=new THREE.Mesh(qg,addM);qs.add(quad);
+// ---------- HUD (captions + height/speed) ----------
+const hc=document.getElementById('hud'),X=hc.getContext('2d');
+function txt(s,x,y,size,c='#fff',rot=0,sk=1,stroke=16,al='center'){X.save();X.translate(x,y);X.rotate(rot);X.scale(sk,sk);X.font=size+'px AB';X.textAlign=al;X.textBaseline='middle';const mw=X.measureText(s).width;if(mw>980){const f=980/mw;X.scale(f,f)}
+ X.shadowColor='rgba(0,0,0,0.45)';X.shadowBlur=18;X.lineJoin='round';X.lineWidth=stroke;X.strokeStyle='#1d1a18';X.strokeText(s,0,0);X.shadowBlur=0;X.fillStyle=c;X.fillText(s,0,0);X.restore()}
+function cap(s,y,t0,t1,t,size=96,c='#fff'){const u=t-t0;if(u<0||t>t1)return;X.save();X.globalAlpha=cl(u/0.12)*cl((t1-t)/0.25);txt(s,540,y+Math.sin(t*3+y)*4,size,c,Math.sin(t*2+y)*0.012,back(u/0.32));X.restore()}
+function hudBar(t){const h=height(t),v=speed(t);const x=90,y0=1500,y1=520,top=900;X.save();X.shadowColor='rgba(0,0,0,0.5)';X.shadowBlur=8;
+ X.strokeStyle='rgba(255,255,255,0.92)';X.lineWidth=6;X.beginPath();X.moveTo(x,y0);X.lineTo(x,y1);X.stroke();
+ for(let m=0;m<=top;m+=100){const y=lerp(y0,y1,m/top);X.beginPath();X.moveTo(x,y);X.lineTo(x+22,y);X.stroke();X.font='26px AB';X.fillStyle='#fff';X.textAlign='left';X.textBaseline='middle';if(Math.abs(m-BURJ)>40&&Math.abs(m-DECK)>40)X.fillText(m+' m',x+30,y)}
+ for(const[mh,lab,c]of[[BURJ,'BURJ TOP ~828 m','#ffd23f'],[DECK,'SKY DECK ~555 m','#9fe7ff']]){const yt=lerp(y0,y1,mh/top);X.setLineDash([10,8]);X.strokeStyle=c;X.beginPath();X.moveTo(x-20,yt);X.lineTo(x+120,yt);X.stroke();X.setLineDash([]);X.font='24px AB';X.fillStyle=c;X.fillText(lab,x+130,yt)}
+ const yh=lerp(y0,y1,cl(h/top));X.fillStyle='#ffd23f';X.beginPath();X.arc(x,yh,16,0,7);X.fill();X.lineWidth=5;X.strokeStyle='#1d1a18';X.stroke();X.restore();
+ txt(Math.round(h)+' m',x+150,yh-10,64,'#fff',0,1,12,'left');txt(Math.round(v)+' km/h',x+150,yh+48,40,'#9fe7ff',0,1,9,'left')}
+function confetti(t,t0){const u=t-t0;if(u<0)return;for(let i=0;i<60;i++){const r=mulberry32(i*7+1);const x=r()*W,y=-40+((u*(260+r()*200))+r()*500+300)%1800;X.save();X.translate(x,y);X.rotate(u*5+i);X.fillStyle=['#ffd23f','#ff6b4a','#4cb848','#3a9bd5','#ff8c1a'][i%5];X.fillRect(-11,-5,22,10);X.restore()}}
+function captions(t){X.clearRect(0,0,W,H);
+ if(t<3.8){txt('BURJ KHALIFA PE',540,190,100,'#fff',-0.015);txt('GIANT SWING!',540,305,116,'#ffd23f',0.012,1+Math.sin(t*6)*0.03);txt('(what-if ride)',540,385,38,'#fff',0,1,8);
+  txt('"Bhaiya, brake kahan hai?!"',540,480,62,'#ff9a6a',Math.sin(t*5)*0.02,1,12)}
+ else txt('(what-if ride)',960,120,30,'#fff',0,1,7);
+ cap('BURJ ABHI BHI UPAR HAI...',300,4.0,7.6,t,84,'#fff');cap('AUR UPAR?! MUMMYYY!',300,7.9,9.9,t,92,'#ff8c5a');
+ cap('SKY DECK CROSS!',300,10.1,12.6,t,110,'#9fe7ff');cap('DIL MUNH MEIN!',300,12.9,15.4,t,104,'#ff8c5a');
+ cap('BURJ KE BARABAR!',300,15.6,18.5,t,104,'#ffd23f');cap('FULL LOOP!!',300,18.8,24.3,t,140,'#ffd23f');
+ if(t>21.6&&t<23.6)txt('ULTA! ~890 m!',540,450,84,'#fff',0.05,1,12);
+ if(t>24.5){cap('BURJ SE BHI UPAR!',300,24.5,28.3,t,104,'#ffd23f');confetti(t,24.5)}
+ hudBar(t)}
+// ---------- camera pose at time t ----------
+const up=new THREE.Vector3(),pos=new THREE.Vector3();
+const nz=(t,f,p)=>Math.sin(t*f+p)*0.5+Math.sin(t*f*2.13+p*1.7)*0.3+Math.sin(t*f*4.37+p*0.3)*0.2;
+const DOWN=new THREE.Vector3(0.06,-1,-0.9).normalize();
+function pose(t){const th=theta(t),dt=0.02,w=(theta(t+dt)-theta(t-dt))/(2*dt);
+ pos.set(0,PY-L*Math.cos(th),PZ-L*Math.sin(th));up.set(0,Math.cos(th),Math.sin(th));const hh=pos.y;
+ cam.position.copy(pos).add(up.clone().multiplyScalar(0.25));
+ const tgt=new THREE.Vector3(BX,lerp(hh,610,0.55),BZ);
+ const fb=tgt.clone().sub(cam.position).normalize();const k0=0.42+0.58*ease(cl((t-0.2)/2.4));const f=DOWN.clone().lerp(fb,k0).normalize();
+ const u=new THREE.Vector3().crossVectors(new THREE.Vector3(1,0,0),f).normalize();
+ const roll=2*Math.PI*ease(cl((t-19.6)/4.2))+Math.sin(t*0.8)*0.03;u.applyAxisAngle(f,roll);cam.up.copy(u);cam.lookAt(cam.position.clone().add(f));
+ const v=speed(t)/450,k=0.006+0.02*v;cam.rotateX(nz(t,3.1,1)*k);cam.rotateY(nz(t,2.7,4)*k);cam.rotateZ(nz(t,1.9,7)*k*0.6);
+ cam.fov=68+v*6;cam.updateProjectionMatrix();
+ legs.forEach((lg,i)=>{lg.rotation.x=cl(-w*0.08,-0.2,0.2)+Math.sin(t*2+i)*0.03+nz(t,6,i)*0.01*v});
+ hands.forEach((h,i)=>{h.position.y=-0.15+Math.sin(t*3+i)*0.005});
+ clouds.forEach(p=>p.lookAt(cam.position))}
+const SHUT=1/100;
+function render3d(t){rd.setRenderTarget(acc);rd.setClearColor(0x000000,0);rd.clear();
+ for(let i=0;i<SUB;i++){const ts=SUB>1?t+(i/(SUB-1)-0.5)*SHUT:t;pose(ts);comp.render();
+  quad.material=addM;addM.uniforms.t.value=comp.readBuffer.texture;addM.uniforms.w.value=1/SUB;rd.setRenderTarget(acc);rd.autoClear=false;rd.render(qs,qc);rd.autoClear=true}
+ quad.material=finM;finM.uniforms.seed.value=(t*30|0)*1.618%97;rd.setRenderTarget(null);rd.render(qs,qc)}
+function draw(t){render3d(t);captions(t)}
+window.seek=function(t){draw(t);if(t>DUR-0.5){const a=cl((t-(DUR-0.5))/0.45);const mk=()=>{const c=document.createElement('canvas');c.width=W;c.height=H;const z=c.getContext('2d');z.drawImage(document.getElementById('c3'),0,0);z.drawImage(hc,0,0);return c};
+ const s1=mk();draw(0);const s0=mk();X.clearRect(0,0,W,H);X.drawImage(s1,0,0);X.globalAlpha=a;X.drawImage(s0,0,0);X.globalAlpha=1}};
+window.ready=Promise.all([document.fonts.load('100px AB')]);
+</script></body></html>
